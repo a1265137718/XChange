@@ -2,6 +2,7 @@ package org.knowm.xchange.binance;
 
 import static org.knowm.xchange.binance.dto.ExchangeType.SPOT;
 
+import java.io.IOException;
 import java.util.Map;
 import org.apache.commons.lang3.ObjectUtils;
 import org.knowm.xchange.BaseExchange;
@@ -32,7 +33,7 @@ public class BinanceExchange extends BaseExchange implements Exchange {
   public static final String SANDBOX_FUTURES_URL = "https://testnet.binancefuture.com";
   public static final String SANDBOX_INVERSE_FUTURES_URL = "https://testnet.binancefuture.com";
 
-  protected static ResilienceRegistries RESILIENCE_REGISTRIES;
+  protected ResilienceRegistries RESILIENCE_REGISTRIES;
   protected SynchronizedValueFactory<Long> timestampFactory;
 
   @Override
@@ -55,7 +56,7 @@ public class BinanceExchange extends BaseExchange implements Exchange {
         "Binance uses timestamp/recvwindow rather than a nonce");
   }
 
-  public static void resetResilienceRegistries() {
+  public void resetResilienceRegistries() {
     RESILIENCE_REGISTRIES = null;
   }
 
@@ -95,6 +96,11 @@ public class BinanceExchange extends BaseExchange implements Exchange {
         exchangeSpecification.getExchangeSpecificParametersItem(EXCHANGE_TYPE));
   }
 
+  public boolean isSpotEnabled() {
+    return ExchangeType.SPOT.equals(
+        exchangeSpecification.getExchangeSpecificParametersItem(EXCHANGE_TYPE));
+  }
+
   public boolean isPortfolioMarginEnabled() {
     return ExchangeType.PORTFOLIO_MARGIN.equals(
         exchangeSpecification.getExchangeSpecificParametersItem(EXCHANGE_TYPE));
@@ -107,43 +113,7 @@ public class BinanceExchange extends BaseExchange implements Exchange {
   @Override
   public void remoteInit() {
     try {
-      BinanceMarketDataServiceRaw marketDataServiceRaw =
-          (BinanceMarketDataServiceRaw) marketDataService;
-      BinanceAccountService accountService = (BinanceAccountService) getAccountService();
-
-      BinanceExchangeInfo exchangeInfo;
-      // get exchange type or SPOT as default
-      ExchangeType exchangeType =
-          (ExchangeType)
-              ObjectUtils.defaultIfNull(
-                  exchangeSpecification.getExchangeSpecificParametersItem(EXCHANGE_TYPE), SPOT);
-
-      switch (exchangeType) {
-        case FUTURES:
-          exchangeInfo = marketDataServiceRaw.getFutureExchangeInfo();
-          BinanceAdapters.adaptFutureExchangeMetaData(exchangeMetaData, exchangeInfo);
-          break;
-        default:
-          Map<String, AssetDetail> assetDetailMap = null;
-          if (!usingSandbox() && isAuthenticated()) {
-            assetDetailMap = accountService.getAssetDetails(); // not available in sndbox
-          }
-          exchangeInfo = marketDataServiceRaw.getExchangeInfo();
-          exchangeMetaData = BinanceAdapters.adaptExchangeMetaData(exchangeInfo, assetDetailMap);
-      }
-
-      // init symbol mappings
-      exchangeInfo.getSymbols().stream()
-          .filter(
-              symbol ->
-                  ObjectUtils.allNotNull(
-                      symbol.getBaseAsset(), symbol.getQuoteAsset(), symbol.getSymbol()))
-          .forEach(
-              symbol ->
-                  BinanceAdapters.putSymbolMapping(
-                      symbol.getSymbol(),
-                      new CurrencyPair(symbol.getBaseAsset(), symbol.getQuoteAsset())));
-
+      updateExchangeMetaData();
     } catch (Exception e) {
       throw new ExchangeException("Failed to initialize: " + e.getMessage(), e);
     }
@@ -156,32 +126,35 @@ public class BinanceExchange extends BaseExchange implements Exchange {
   }
 
   /** Adjust host parameters depending on exchange specific parameters */
-  private static void concludeHostParams(ExchangeSpecification exchangeSpecification) {
+  protected void concludeHostParams(ExchangeSpecification exchangeSpecification) {
     if (exchangeSpecification.getExchangeSpecificParametersItem(EXCHANGE_TYPE) != null) {
       switch ((ExchangeType)
           exchangeSpecification.getExchangeSpecificParametersItem(EXCHANGE_TYPE)) {
-        case SPOT: {
-          if (enabledSandbox(exchangeSpecification)) {
-            exchangeSpecification.setSslUri(SANDBOX_SPOT_URL);
+        case SPOT:
+          {
+            if (enabledSandbox(exchangeSpecification)) {
+              exchangeSpecification.setSslUri(SANDBOX_SPOT_URL);
+            }
+            break;
           }
-          break;
-        }
-        case FUTURES: {
-          if (!enabledSandbox(exchangeSpecification)) {
-            exchangeSpecification.setSslUri(FUTURES_URL);
-          } else {
-            exchangeSpecification.setSslUri(SANDBOX_FUTURES_URL);
+        case FUTURES:
+          {
+            if (!enabledSandbox(exchangeSpecification)) {
+              exchangeSpecification.setSslUri(FUTURES_URL);
+            } else {
+              exchangeSpecification.setSslUri(SANDBOX_FUTURES_URL);
+            }
+            break;
           }
-          break;
-        }
-        case INVERSE: {
-          if (!enabledSandbox(exchangeSpecification)) {
-            exchangeSpecification.setSslUri(INVERSE_FUTURES_URL);
-          } else {
-            exchangeSpecification.setSslUri(SANDBOX_INVERSE_FUTURES_URL);
+        case INVERSE:
+          {
+            if (!enabledSandbox(exchangeSpecification)) {
+              exchangeSpecification.setSslUri(INVERSE_FUTURES_URL);
+            } else {
+              exchangeSpecification.setSslUri(SANDBOX_INVERSE_FUTURES_URL);
+            }
+            break;
           }
-          break;
-        }
         case PORTFOLIO_MARGIN:
           exchangeSpecification.setSslUri(PORTFOLIO_MARGIN_URL);
           break;
@@ -192,5 +165,43 @@ public class BinanceExchange extends BaseExchange implements Exchange {
   private static boolean enabledSandbox(ExchangeSpecification exchangeSpecification) {
     return Boolean.TRUE.equals(
         exchangeSpecification.getExchangeSpecificParametersItem(USE_SANDBOX));
+  }
+
+  @Override
+  public void updateExchangeMetaData() throws IOException {
+    BinanceMarketDataServiceRaw marketDataServiceRaw =
+        (BinanceMarketDataServiceRaw) marketDataService;
+    BinanceAccountService accountService = (BinanceAccountService) getAccountService();
+    BinanceExchangeInfo exchangeInfo;
+    // get exchange type or SPOT as default
+    ExchangeType exchangeType =
+        (ExchangeType)
+            ObjectUtils.defaultIfNull(
+                exchangeSpecification.getExchangeSpecificParametersItem(EXCHANGE_TYPE), SPOT);
+
+    switch (exchangeType) {
+      case FUTURES:
+        exchangeInfo = marketDataServiceRaw.getFutureExchangeInfo();
+        BinanceAdapters.adaptFutureExchangeMetaData(exchangeMetaData, exchangeInfo);
+        break;
+      default:
+        Map<String, AssetDetail> assetDetailMap = null;
+        if (!usingSandbox() && isAuthenticated()) {
+          assetDetailMap = accountService.getAssetDetails(); // not available in sndbox
+        }
+        exchangeInfo = marketDataServiceRaw.getExchangeInfo();
+        exchangeMetaData = BinanceAdapters.adaptExchangeMetaData(exchangeInfo, assetDetailMap);
+    }
+    // init symbol mappings
+    exchangeInfo.getSymbols().stream()
+        .filter(
+            symbol ->
+                ObjectUtils.allNotNull(
+                    symbol.getBaseAsset(), symbol.getQuoteAsset(), symbol.getSymbol()))
+        .forEach(
+            symbol ->
+                BinanceAdapters.putSymbolMapping(
+                    symbol.getSymbol(),
+                    new CurrencyPair(symbol.getBaseAsset(), symbol.getQuoteAsset())));
   }
 }

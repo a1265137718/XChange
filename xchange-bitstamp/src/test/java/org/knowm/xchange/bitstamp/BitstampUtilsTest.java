@@ -7,10 +7,10 @@ import java.util.Date;
 import org.junit.jupiter.api.Test;
 import org.knowm.xchange.exceptions.ExchangeException;
 
-public class BitstampUtilsTest {
+class BitstampUtilsTest {
 
   @Test
-  public void testParseDateWithMillis() {
+  void parseDateWithMillis() {
     final String strDateFromBitstamp = "2020-09-01 05:55:04.399000";
 
     // strDateFromBitstamp converted at https://www.epochconverter.com
@@ -23,7 +23,7 @@ public class BitstampUtilsTest {
   }
 
   @Test
-  public void testParseDateWithoutMillis() {
+  void parseDateWithoutMillis() {
     final String strDateFromBitstamp = "2020-09-01 05:55:04";
 
     // strDateFromBitstamp converted at https://www.epochconverter.com
@@ -36,16 +36,29 @@ public class BitstampUtilsTest {
   }
 
   @Test
-  public void testParseDateWithInvalidFormat() {
+  void parseDateWithInvalidFormat() {
     final String strDateWithInvalidFormat = "2020-09-01T05:55:04.399000";
 
     assertThatThrownBy(() -> BitstampUtils.parseDate(strDateWithInvalidFormat))
         .isInstanceOf(ExchangeException.class)
-        .hasMessage("Illegal date/time format");
+        .hasMessage("Illegal date/time format: " + strDateWithInvalidFormat);
   }
 
   @Test
-  public void testParseDateNull() {
+  void parseDateWithIso8601Format() {
+    final String strDateIso8601 = "2025-11-15T02:09:13+00:00";
+
+    // strDateIso8601 converted at https://www.epochconverter.com
+    final long epochMillis = 1763172553000L;
+
+    final Date convertedDate = BitstampUtils.parseDate(strDateIso8601);
+
+    assertThat(convertedDate).isNotNull();
+    assertThat(convertedDate.getTime()).isEqualTo(epochMillis);
+  }
+
+  @Test
+  void parseDateNull() {
     final Date convertedDate = BitstampUtils.parseDate(null);
 
     assertThat(convertedDate).isNull();

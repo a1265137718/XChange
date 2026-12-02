@@ -11,12 +11,11 @@ import static org.knowm.xchange.bybit.BybitAdapters.adaptMarketOrder;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.ws.rs.core.Response.Status;
-import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import org.apache.commons.io.IOUtils;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.knowm.xchange.bybit.BybitAdapters;
 import org.knowm.xchange.bybit.BybitExchange;
 import org.knowm.xchange.bybit.dto.BybitCategory;
@@ -32,10 +31,10 @@ import org.knowm.xchange.dto.Order.OrderType;
 import org.knowm.xchange.dto.trade.LimitOrder;
 import org.knowm.xchange.dto.trade.MarketOrder;
 
-public class BybitTradeServiceRawTest extends BaseWiremockTest {
+class BybitTradeServiceRawTest extends BaseWiremockTest {
 
   @Test
-  public void testGetBybitLinearDetailOrder() throws IOException {
+  void getBybitLinearDetailOrder() throws Exception {
     BybitExchange bybitExchange = createExchange();
     BybitTradeServiceRaw bybitAccountServiceRaw =
         new BybitTradeServiceRaw(bybitExchange, bybitExchange.getResilienceRegistries());
@@ -90,6 +89,8 @@ public class BybitTradeServiceRawTest extends BaseWiremockTest {
         .isEqualTo(expectedOrderDetail.get("cumExecValue").asDouble());
     assertThat(actualOrderDetail.getCumExecFee().doubleValue())
         .isEqualTo(expectedOrderDetail.get("cumExecFee").asDouble());
+    assertThat(actualOrderDetail.getFeeCurrency())
+        .isEqualTo(expectedOrderDetail.get("feeCurrency").textValue());
     assertThat(actualOrderDetail.getTimeInForce())
         .isEqualTo(expectedOrderDetail.get("timeInForce").textValue());
     assertThat(actualOrderDetail.getOrderType().name())
@@ -139,7 +140,7 @@ public class BybitTradeServiceRawTest extends BaseWiremockTest {
   }
 
   @Test
-  public void testGetBybitSpotDetailOrder() throws IOException {
+  void getBybitSpotDetailOrder() throws Exception {
     BybitExchange bybitExchange = createExchange();
     BybitTradeServiceRaw bybitAccountServiceRaw =
         new BybitTradeServiceRaw(bybitExchange, bybitExchange.getResilienceRegistries());
@@ -194,6 +195,8 @@ public class BybitTradeServiceRawTest extends BaseWiremockTest {
         .isEqualTo(expectedOrderDetail.get("cumExecValue").asDouble());
     assertThat(actualOrderDetail.getCumExecFee().doubleValue())
         .isEqualTo(expectedOrderDetail.get("cumExecFee").asDouble());
+    assertThat(actualOrderDetail.getFeeCurrency())
+        .isEqualTo(expectedOrderDetail.get("feeCurrency").textValue());
     assertThat(actualOrderDetail.getTimeInForce())
         .isEqualTo(expectedOrderDetail.get("timeInForce").textValue());
     assertThat(actualOrderDetail.getOrderType().name())
@@ -232,7 +235,7 @@ public class BybitTradeServiceRawTest extends BaseWiremockTest {
   }
 
   @Test
-  public void testPlaceBybitMarketOrder() throws IOException {
+  void placeBybitMarketOrder() throws Exception {
     BybitExchange bybitExchange = createExchange();
     BybitTradeServiceRaw bybitAccountServiceRaw =
         new BybitTradeServiceRaw(bybitExchange, bybitExchange.getResilienceRegistries());
@@ -257,10 +260,11 @@ public class BybitTradeServiceRawTest extends BaseWiremockTest {
                     .withHeader("Content-Type", "application/json")
                     .withBody(orderPlacementResponse)));
 
-    MarketOrder marketOrder = new MarketOrder(OrderType.BID,BigDecimal.valueOf(0.1),new CurrencyPair("BTC/USDT"));
+    MarketOrder marketOrder =
+        new MarketOrder(OrderType.BID, BigDecimal.valueOf(0.1), new CurrencyPair("BTC/USDT"));
     BybitCategory category = BybitAdapters.getCategory(marketOrder.getInstrument());
     BybitResult<BybitOrderResponse> order =
-        bybitAccountServiceRaw.placeOrder(adaptMarketOrder(marketOrder,category), category);
+        bybitAccountServiceRaw.placeOrder(adaptMarketOrder(marketOrder, category), category);
 
     ObjectMapper mapper = new ObjectMapper();
     JsonNode responseObject = mapper.readTree(orderPlacementResponse);
@@ -277,7 +281,7 @@ public class BybitTradeServiceRawTest extends BaseWiremockTest {
   }
 
   @Test
-  public void testPlaceBybitLimitOrder() throws IOException {
+  void placeBybitLimitOrder() throws Exception {
     BybitExchange bybitExchange = createExchange();
     BybitTradeServiceRaw bybitAccountServiceRaw =
         new BybitTradeServiceRaw(bybitExchange, bybitExchange.getResilienceRegistries());
@@ -302,10 +306,17 @@ public class BybitTradeServiceRawTest extends BaseWiremockTest {
                     .withHeader("Content-Type", "application/json")
                     .withBody(orderPlacementResponse)));
 
-    LimitOrder limitOrder = new LimitOrder(OrderType.BID, BigDecimal.valueOf(0.1),new CurrencyPair("BTC/USDT"),"",new Date(),BigDecimal.valueOf(1000));
+    LimitOrder limitOrder =
+        new LimitOrder(
+            OrderType.BID,
+            BigDecimal.valueOf(0.1),
+            new CurrencyPair("BTC/USDT"),
+            "",
+            new Date(),
+            BigDecimal.valueOf(1000));
     BybitCategory category = BybitAdapters.getCategory(limitOrder.getInstrument());
     BybitResult<BybitOrderResponse> order =
-        bybitAccountServiceRaw.placeOrder(adaptLimitOrder(limitOrder,category), category);
+        bybitAccountServiceRaw.placeOrder(adaptLimitOrder(limitOrder, category), category);
 
     ObjectMapper mapper = new ObjectMapper();
     JsonNode responseObject = mapper.readTree(orderPlacementResponse);

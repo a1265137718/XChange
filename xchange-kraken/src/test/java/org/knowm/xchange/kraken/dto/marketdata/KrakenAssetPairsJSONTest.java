@@ -3,7 +3,6 @@ package org.knowm.xchange.kraken.dto.marketdata;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -13,12 +12,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.knowm.xchange.kraken.dto.marketdata.results.KrakenAssetPairsResult;
 
-public class KrakenAssetPairsJSONTest {
+class KrakenAssetPairsJSONTest {
 
   private KrakenAssetPair expectedAssetPairInfo;
 
   @BeforeEach
-  public void before() {
+  void before() {
 
     List<KrakenFee> fees = new ArrayList<>();
     fees.add(new KrakenFee(new BigDecimal("0"), new BigDecimal("0.26")));
@@ -47,11 +46,12 @@ public class KrakenAssetPairsJSONTest {
             .marginCall(new BigDecimal(80))
             .marginStop(new BigDecimal(40))
             .orderMin(new BigDecimal("0.002"))
+            .costMin(new BigDecimal("0.5"))
             .build();
   }
 
   @Test
-  public void testUnmarshal() throws IOException {
+  void unmarshal() throws Exception {
 
     // Read in the JSON from the example resources
     InputStream is =
@@ -93,6 +93,7 @@ public class KrakenAssetPairsJSONTest {
         .isEqualTo(expectedAssetPairInfo.getVolumeMultiplier());
     assertThat(krakenAssetPairInfo.getFees().size()).isEqualTo(9);
     assertThat(krakenAssetPairInfo.getOrderMin()).isEqualTo(expectedAssetPairInfo.getOrderMin());
+    assertThat(krakenAssetPairInfo.getCostMin()).isEqualTo(expectedAssetPairInfo.getCostMin());
 
     KrakenFee deserializedFee = krakenAssetPairInfo.getFees().get(0);
     KrakenFee expectedFee = expectedAssetPairInfo.getFees().get(0);

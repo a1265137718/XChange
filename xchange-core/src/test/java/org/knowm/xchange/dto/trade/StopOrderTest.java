@@ -1,19 +1,18 @@
 package org.knowm.xchange.dto.trade;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.Assert.assertTrue;
 
-import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.Date;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
+import org.knowm.xchange.currency.Currency;
 import org.knowm.xchange.currency.CurrencyPair;
 import org.knowm.xchange.dto.Order;
 import org.knowm.xchange.utils.ObjectMapperHelper;
 
-public class StopOrderTest {
+class StopOrderTest {
   @Test
-  public void testBuilder() {
+  void builder() {
     final Order.OrderType type = Order.OrderType.BID;
     final BigDecimal originalAmount = new BigDecimal("99.401");
     final BigDecimal averagePrice = new BigDecimal("255.00");
@@ -22,6 +21,8 @@ public class StopOrderTest {
     final BigDecimal limitPrice = new BigDecimal("251.64");
     final BigDecimal stopPrice = new BigDecimal("266.21");
     final BigDecimal fee = new BigDecimal("22.2");
+    final Currency feeCurrency = Currency.USD;
+    final String leverage = "5";
     final Date timestamp = new Date();
     final String id = "id";
     final Order.OrderStatus status = Order.OrderStatus.FILLED;
@@ -40,6 +41,8 @@ public class StopOrderTest {
             .id(id)
             .flag(TestFlags.TEST1)
             .fee(fee)
+            .feeCurrency(feeCurrency)
+            .leverage(leverage)
             .userReference(reference)
             .intention(intention)
             .build();
@@ -58,12 +61,14 @@ public class StopOrderTest {
     assertThat(copy.hasFlag(TestFlags.TEST1));
     assertThat(copy.getStatus()).isEqualTo(status);
     assertThat(copy.getFee()).isEqualTo(fee);
+    assertThat(copy.getFeeCurrency()).isEqualTo(feeCurrency);
+    assertThat(copy.getLeverage()).isEqualTo(leverage);
     assertThat(copy.getUserReference()).isEqualTo(reference);
     assertThat(copy.getIntention()).isEqualTo(intention);
   }
 
   @Test
-  public void testBuilderFrom() throws IOException {
+  void builderFrom() throws Exception {
     final Order.OrderType type = Order.OrderType.ASK;
     final BigDecimal originalAmount = new BigDecimal("100.501");
     final CurrencyPair currencyPair = CurrencyPair.BTC_USD;
@@ -89,6 +94,8 @@ public class StopOrderTest {
             .averagePrice(averagePrice)
             .cumulativeAmount(cumulativeAmount)
             .fee(fee)
+            .feeCurrency(Currency.USD)
+            .leverage("10")
             .orderStatus(status)
             .userReference(reference)
             .intention(intention)
@@ -103,7 +110,7 @@ public class StopOrderTest {
   }
 
   @Test
-  public void testSerializeDeserialize() throws IOException {
+  void serializeDeserialize() throws Exception {
     final Order.OrderType type = Order.OrderType.ASK;
     final BigDecimal originalAmount = new BigDecimal("100.501");
     final CurrencyPair currencyPair = CurrencyPair.BTC_USD;
@@ -129,6 +136,8 @@ public class StopOrderTest {
             .averagePrice(averagePrice)
             .cumulativeAmount(cumulativeAmount)
             .fee(fee)
+            .feeCurrency(Currency.USD)
+            .leverage("10")
             .orderStatus(status)
             .userReference(reference)
             .intention(intention)
@@ -140,7 +149,8 @@ public class StopOrderTest {
 
     StopOrder jsonCopy = ObjectMapperHelper.viaJSON(original);
     assertThat(jsonCopy).isEqualToIgnoringGivenFields(original, "cumulativeAmount");
-    assertTrue(jsonCopy.getCumulativeAmount().compareTo(original.getCumulativeAmount()) == 0);
+    assertThat(jsonCopy.getCumulativeAmount().compareTo(original.getCumulativeAmount()))
+        .isEqualTo(0);
   }
 
   private enum TestFlags implements Order.IOrderFlags {

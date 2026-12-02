@@ -5,7 +5,7 @@
 
     <groupId>org.knowm.xchange</groupId>
     <artifactId>xchange-parent</artifactId>
-    <version>5.2.3-SNAPSHOT</version>
+    <version>6.0.1-SNAPSHOT</version>
     <packaging>pom</packaging>
 
     <name>XChange</name>
@@ -39,93 +39,66 @@
         <module>xchange-ascendex</module>
         <module>xchange-bibox</module>
         <module>xchange-binance</module>
-        <module>xchange-bitbay</module>
-        <module>xchange-bitcoinaverage</module>
         <module>xchange-bitcoincore</module>
         <module>xchange-bitcoinde</module>
-        <module>xchange-bitcointoyou</module>
         <module>xchange-bitfinex</module>
         <module>xchange-bitflyer</module>
         <module>xchange-bitget</module>
         <module>xchange-bitget-futures</module>
         <module>xchange-bithumb</module>
-        <module>xchange-bitmex</module>
         <module>xchange-bitso</module>
         <module>xchange-bitstamp</module>
-        <module>xchange-bity</module>
-        <module>xchange-bitz</module>
-        <module>xchange-bl3p</module>
         <module>xchange-blockchain</module>
-        <module>xchange-btcc</module>
         <module>xchange-btcmarkets</module>
         <module>xchange-btcturk</module>
         <module>xchange-bybit</module>
         <module>xchange-cexio</module>
         <module>xchange-coinbase</module>
-        <module>xchange-coinbasepro</module>
         <module>xchange-coincheck</module>
-        <module>xchange-coindeal</module>
-        <module>xchange-coindirect</module>
-        <module>xchange-coinegg</module>
-        <module>xchange-coinex</module>
-        <module>xchange-coinfloor</module>
         <module>xchange-coinjar</module>
         <module>xchange-coinmarketcap</module>
         <module>xchange-coinmate</module>
         <module>xchange-coinone</module>
         <module>xchange-coinsph</module>
         <module>xchange-core</module>
+        <module>xchange-cryptocom</module>
         <module>xchange-dase</module>
         <module>xchange-deribit</module>
         <module>xchange-dvchain</module>
-        <module>xchange-dydx</module>
         <module>xchange-enigma</module>
         <module>xchange-examples</module>
         <module>xchange-exmo</module>
-        <module>xchange-gateio</module>
         <module>xchange-gateio-v4</module>
         <module>xchange-gemini</module>
         <module>xchange-hitbtc</module>
         <module>xchange-huobi</module>
-        <module>xchange-idex</module>
         <module>xchange-independentreserve</module>
-        <module>xchange-itbit</module>
-        <module>xchange-koineks</module>
-        <module>xchange-koinim</module>
         <module>xchange-kraken</module>
         <module>xchange-krakenfutures</module>
         <module>xchange-kucoin</module>
-        <module>xchange-kuna</module>
         <module>xchange-latoken</module>
-        <module>xchange-livecoin</module>
         <module>xchange-luno</module>
         <module>xchange-mercadobitcoin</module>
-        <module>xchange-mexc</module>
-        <module>xchange-okcoin</module>
         <module>xchange-okex</module>
         <module>xchange-openexchangerates</module>
         <module>xchange-paribu</module>
         <module>xchange-paymium</module>
-        <module>xchange-poloniex</module>
-        <module>xchange-ripple</module>
         <module>xchange-simulated</module>
 
         <module>xchange-stream-binance</module>
         <module>xchange-stream-bitfinex</module>
-        <module>xchange-stream-bitflyer</module>
         <module>xchange-stream-bitget</module>
-        <module>xchange-stream-bitmex</module>
         <module>xchange-stream-bitstamp</module>
         <module>xchange-stream-btcmarkets</module>
         <module>xchange-stream-bybit</module>
         <module>xchange-stream-cexio</module>
-        <module>xchange-stream-coinbasepro</module>
         <module>xchange-stream-coincheck</module>
         <module>xchange-stream-coinjar</module>
         <module>xchange-stream-coinmate</module>
         <module>xchange-stream-coinsph</module>
         <module>xchange-stream-core</module>
-        <module>xchange-stream-dydx</module>
+        <module>xchange-stream-cryptocom</module>
+        <module>xchange-stream-deribit</module>
         <module>xchange-stream-gateio</module>
         <module>xchange-stream-gemini</module>
         <module>xchange-stream-gemini-v2</module>
@@ -135,16 +108,11 @@
         <module>xchange-stream-kraken-v2</module>
         <module>xchange-stream-krakenfutures</module>
         <module>xchange-stream-kucoin</module>
-        <module>xchange-stream-okcoin</module>
         <module>xchange-stream-okex</module>
-        <module>xchange-stream-poloniex2</module>
         <module>xchange-stream-service-core</module>
         <module>xchange-stream-service-netty</module>
-        <module>xchange-stream-service-pubnub</module>
-        <module>xchange-tradeogre</module>
         <module>xchange-truefx</module>
         <module>xchange-upbit</module>
-        <module>xchange-vaultoro</module>
         <module>xchange-yobit</module>
         <module>xchange-zaif</module>
     </modules>
@@ -162,7 +130,8 @@
     </issueManagement>
 
     <ciManagement>
-        <url>https://travis-ci.org/github/knowm/XChange</url>
+        <system>GitHub Actions</system>
+        <url>https://github.com/knowm/XChange/actions</url>
     </ciManagement>
 
     <properties>
@@ -170,24 +139,42 @@
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
         <skipIntegrationTests>true</skipIntegrationTests>
-        <version.assertj>3.27.3</version.assertj>
-        <version.commons.lang3>3.19.0</version.commons.lang3>
-        <version.crypto>5.0.0</version.crypto>
-        <version.fasterxml>2.19.1</version.fasterxml>
+        <version.assertj>3.27.7</version.assertj>
+        <version.bouncycastle>1.87</version.bouncycastle>
+        <version.central-publishing-maven-plugin>0.12.0</version.central-publishing-maven-plugin>
+        <version.commons.lang3>3.22.0</version.commons.lang3>
+        <version.fasterxml>2.23.0</version.fasterxml>
+        <version.fasterxml.annotations>2.23</version.fasterxml.annotations>
+        <version.fmt-maven-plugin>2.29</version.fmt-maven-plugin>
         <version.github.mmazi>3.1</version.github.mmazi>
 
-        <version.java>11</version.java>
-        <version.java-jwt>4.5.0</version.java-jwt>
-        <version.junit>5.12.2</version.junit>
-        <version.knowm.xchart>3.8.8</version.knowm.xchart>
-        <version.lombok>1.18.38</version.lombok>
-        <version.maven-enforcer-plugin>3.2.1</version.maven-enforcer-plugin>
+        <version.java>17</version.java>
+        <version.junit>6.1.3</version.junit>
+        <version.knowm.xchart>4.0.4</version.knowm.xchart>
+        <version.lombok>1.18.48</version.lombok>
+        <version.maven-clean-plugin>3.5.0</version.maven-clean-plugin>
+        <version.maven-compiler-plugin>3.16.0</version.maven-compiler-plugin>
+        <version.maven-deploy-plugin>3.2.0</version.maven-deploy-plugin>
+        <version.maven-enforcer-plugin>3.7.0</version.maven-enforcer-plugin>
+        <version.maven-failsafe-plugin>3.6.1</version.maven-failsafe-plugin>
+        <version.maven-gpg-plugin>3.2.8</version.maven-gpg-plugin>
+        <version.maven-install-plugin>3.2.0</version.maven-install-plugin>
+        <version.maven-jar-plugin>3.5.1</version.maven-jar-plugin>
+        <version.maven-javadoc-plugin>3.12.0</version.maven-javadoc-plugin>
         <version.maven-prerequisite>3.6.3</version.maven-prerequisite>
-        <version.mockito>5.18.0</version.mockito>
-        <version.qos.logback>1.5.18</version.qos.logback>
-        <version.reflections>0.10.2</version.reflections>
-        <version.resilience4j>1.7.1</version.resilience4j>
-        <version.slf4j>2.0.17</version.slf4j>
+        <version.maven-release-plugin>3.3.1</version.maven-release-plugin>
+        <version.maven-resources-plugin>3.5.0</version.maven-resources-plugin>
+        <version.maven-site-plugin>3.22.0</version.maven-site-plugin>
+        <version.maven-source-plugin>3.4.0</version.maven-source-plugin>
+        <version.maven-surefire-plugin>3.6.1</version.maven-surefire-plugin>
+        <version.mockito>5.24.0</version.mockito>
+        <version.netty>4.2.21.Final</version.netty>
+        <version.nimbus-jose-jwt>10.10</version.nimbus-jose-jwt>
+        <version.qos.logback>1.6.8</version.qos.logback>
+        <version.resilience4j>2.4.0</version.resilience4j>
+        <version.rxjava>3.1.12</version.rxjava>
+        <version.slf4j>2.0.20</version.slf4j>
+        <version.sortpom-maven-plugin>4.0.0</version.sortpom-maven-plugin>
         <version.wiremock>3.4.2</version.wiremock>
     </properties>
 
@@ -201,16 +188,10 @@
                 <version>${version.qos.logback}</version>
             </dependency>
 
-            <!-- jwt for auth -->
-            <dependency>
-                <groupId>com.auth0</groupId>
-                <artifactId>java-jwt</artifactId>
-                <version>${version.java-jwt}</version>
-            </dependency>
             <dependency>
                 <groupId>com.fasterxml.jackson.core</groupId>
                 <artifactId>jackson-annotations</artifactId>
-                <version>${version.fasterxml}</version>
+                <version>${version.fasterxml.annotations}</version>
             </dependency>
             <dependency>
                 <groupId>com.fasterxml.jackson.core</groupId>
@@ -250,14 +231,9 @@
             </dependency>
 
             <dependency>
-                <groupId>com.google.guava</groupId>
-                <artifactId>guava</artifactId>
-                <version>33.4.8-jre</version>
-            </dependency>
-            <dependency>
-                <groupId>com.pubnub</groupId>
-                <artifactId>pubnub-gson</artifactId>
-                <version>4.31.3</version>
+                <groupId>com.nimbusds</groupId>
+                <artifactId>nimbus-jose-jwt</artifactId>
+                <version>${version.nimbus-jose-jwt}</version>
             </dependency>
 
             <dependency>
@@ -271,18 +247,20 @@
                 <artifactId>resilience4j-retry</artifactId>
                 <version>${version.resilience4j}</version>
             </dependency>
-            <!-- Netty version compatible with service-wamp -->
+            <!-- Keeps all Netty artifacts aligned; modules declare only the Netty pieces they use -->
             <dependency>
                 <groupId>io.netty</groupId>
-                <artifactId>netty-all</artifactId>
-                <version>4.2.2.Final</version>
+                <artifactId>netty-bom</artifactId>
+                <version>${version.netty}</version>
+                <type>pom</type>
+                <scope>import</scope>
             </dependency>
 
             <!-- for streaming-->
             <dependency>
                 <groupId>io.reactivex.rxjava3</groupId>
                 <artifactId>rxjava</artifactId>
-                <version>3.1.11</version>
+                <version>${version.rxjava}</version>
             </dependency>
 
             <!--For String Joining, etc. -->
@@ -290,6 +268,27 @@
                 <groupId>org.apache.commons</groupId>
                 <artifactId>commons-lang3</artifactId>
                 <version>${version.commons.lang3}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>org.bouncycastle</groupId>
+                <artifactId>bcpkix-jdk18on</artifactId>
+                <version>${version.bouncycastle}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>org.bouncycastle</groupId>
+                <artifactId>bcprov-jdk18on</artifactId>
+                <version>${version.bouncycastle}</version>
+            </dependency>
+
+            <!-- Keeps all JUnit artifacts aligned, including those pulled in transitively (e.g. by mockito-junit-jupiter) -->
+            <dependency>
+                <groupId>org.junit</groupId>
+                <artifactId>junit-bom</artifactId>
+                <version>${version.junit}</version>
+                <type>pom</type>
+                <scope>import</scope>
             </dependency>
 
             <dependency>
@@ -320,25 +319,11 @@
                 <scope>test</scope>
             </dependency>
 
-            <!-- Reflections - java runtime metadata analysis for integration testing -->
-            <dependency>
-                <groupId>org.reflections</groupId>
-                <artifactId>reflections</artifactId>
-                <version>${version.reflections}</version>
-                <scope>test</scope>
-            </dependency>
-
             <dependency>
                 <groupId>org.slf4j</groupId>
                 <artifactId>slf4j-api</artifactId>
                 <version>${version.slf4j}</version>
             </dependency>
-            <dependency>
-                <groupId>org.web3j</groupId>
-                <artifactId>crypto</artifactId>
-                <version>${version.crypto}</version>
-            </dependency>
-
             <dependency>
                 <groupId>org.wiremock</groupId>
                 <artifactId>wiremock</artifactId>
@@ -369,8 +354,8 @@
 
         <!-- JUnit for testing -->
         <dependency>
-            <groupId>org.junit.vintage</groupId>
-            <artifactId>junit-vintage-engine</artifactId>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
             <version>${version.junit}</version>
             <scope>test</scope>
         </dependency>
@@ -398,15 +383,15 @@
 
     <repositories>
         <repository>
-            <name>Central Portal Snapshots</name>
-            <id>central-portal-snapshots</id>
-            <url>https://central.sonatype.com/repository/maven-snapshots/</url>
             <releases>
                 <enabled>false</enabled>
             </releases>
             <snapshots>
                 <enabled>true</enabled>
             </snapshots>
+            <id>central-portal-snapshots</id>
+            <name>Central Portal Snapshots</name>
+            <url>https://central.sonatype.com/repository/maven-snapshots/</url>
         </repository>
         <repository>
             <id>maven_central</id>
@@ -416,12 +401,49 @@
     </repositories>
 
     <build>
+        <defaultGoal>clean verify</defaultGoal>
+
+        <!-- Pins the default-lifecycle plugins, which otherwise vary with the Maven version running the build -->
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-clean-plugin</artifactId>
+                    <version>${version.maven-clean-plugin}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-deploy-plugin</artifactId>
+                    <version>${version.maven-deploy-plugin}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-install-plugin</artifactId>
+                    <version>${version.maven-install-plugin}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-jar-plugin</artifactId>
+                    <version>${version.maven-jar-plugin}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-resources-plugin</artifactId>
+                    <version>${version.maven-resources-plugin}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-site-plugin</artifactId>
+                    <version>${version.maven-site-plugin}</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
 
         <plugins>
             <plugin>
                 <groupId>com.github.ekryd.sortpom</groupId>
                 <artifactId>sortpom-maven-plugin</artifactId>
-                <version>4.0.0</version>
+                <version>${version.sortpom-maven-plugin}</version>
                 <configuration>
                     <sortProperties>true</sortProperties>
                     <createBackupFile>false</createBackupFile>
@@ -444,7 +466,7 @@
             <plugin>
                 <groupId>com.spotify.fmt</groupId>
                 <artifactId>fmt-maven-plugin</artifactId>
-                <version>2.27</version>
+                <version>${version.fmt-maven-plugin}</version>
                 <configuration>
                     <filesNamePattern>.*\.java</filesNamePattern>
                     <skip>false</skip>
@@ -457,15 +479,22 @@
                     </execution>
                 </executions>
             </plugin>
-            <!-- Ensure compilation is done under Java 8 in all environments -->
+            <!-- Ensure compilation is done under Java 17 in all environments -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.14.1</version>
+                <version>${version.maven-compiler-plugin}</version>
                 <configuration>
                     <release>${version.java}</release>
                     <showDeprecation>true</showDeprecation>
                     <showWarnings>true</showWarnings>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                            <version>${version.lombok}</version>
+                        </path>
+                    </annotationProcessorPaths>
                 </configuration>
             </plugin>
 
@@ -483,6 +512,12 @@
                                 <requireMavenVersion>
                                     <version>${version.maven-prerequisite}</version>
                                 </requireMavenVersion>
+                                <requireJavaVersion>
+                                    <version>[${version.java},)</version>
+                                </requireJavaVersion>
+                                <requirePluginVersions>
+                                    <message>Always define Maven plugin versions so the build is the same for everyone.</message>
+                                </requirePluginVersions>
                                 <dependencyConvergence />
                                 <banDuplicatePomDependencyVersions />
                                 <reactorModuleConvergence />
@@ -495,7 +530,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-failsafe-plugin</artifactId>
-                <version>3.5.4</version>
+                <version>${version.maven-failsafe-plugin}</version>
                 <configuration>
                     <skipTests>${skipIntegrationTests}</skipTests>
                     <includes>
@@ -514,7 +549,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-javadoc-plugin</artifactId>
-                <version>3.12.0</version>
+                <version>${version.maven-javadoc-plugin}</version>
                 <configuration>
                     <quiet>true</quiet>
                     <doclint>none</doclint>
@@ -533,25 +568,16 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-release-plugin</artifactId>
-                <version>3.1.1</version>
+                <version>${version.maven-release-plugin}</version>
                 <configuration>
                     <autoVersionSubmodules>true</autoVersionSubmodules>
-                </configuration>
-            </plugin>
-            <plugin>
-                <groupId>org.sonatype.central</groupId>
-                <artifactId>central-publishing-maven-plugin</artifactId>
-                <version>0.9.0</version>
-                <extensions>true</extensions>
-                <configuration>
-                    <publishingServerId>central</publishingServerId>
-                    <autoPublish>true</autoPublish>
+                    <releaseProfiles>release-sign-artifacts</releaseProfiles>
                 </configuration>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-source-plugin</artifactId>
-                <version>3.3.1</version>
+                <version>${version.maven-source-plugin}</version>
                 <executions>
                     <execution>
                         <id>attach-sources</id>
@@ -564,12 +590,32 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
-                <version>3.5.4</version>
+                <version>${version.maven-surefire-plugin}</version>
+            </plugin>
+            <plugin>
+                <groupId>org.sonatype.central</groupId>
+                <artifactId>central-publishing-maven-plugin</artifactId>
+                <version>${version.central-publishing-maven-plugin}</version>
+                <extensions>true</extensions>
+                <configuration>
+                    <publishingServerId>central</publishingServerId>
+                    <autoPublish>true</autoPublish>
+                </configuration>
             </plugin>
         </plugins>
     </build>
 
     <profiles>
+        <!-- Skips tests, javadoc/source jars and enforcer checks: mvn -Pfast -->
+        <profile>
+            <id>fast</id>
+            <properties>
+                <enforcer.skip>true</enforcer.skip>
+                <maven.javadoc.skip>true</maven.javadoc.skip>
+                <maven.source.skip>true</maven.source.skip>
+                <maven.test.skip>true</maven.test.skip>
+            </properties>
+        </profile>
         <profile>
             <id>release-sign-artifacts</id>
             <activation>
@@ -583,7 +629,7 @@
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-gpg-plugin</artifactId>
-                        <version>3.2.8</version>
+                        <version>${version.maven-gpg-plugin}</version>
                         <executions>
                             <execution>
                                 <id>sign-artifacts</id>
@@ -599,41 +645,7 @@
                                 </configuration>
                             </execution>
                         </executions>
-
                     </plugin>
-                    <!-- Generates JavaDocs during package -->
-                    <plugin>
-                        <groupId>org.apache.maven.plugins</groupId>
-                        <artifactId>maven-javadoc-plugin</artifactId>
-                        <version>3.12.0</version>
-                        <executions>
-                            <execution>
-                                <id>attach-javadocs</id>
-                                <goals>
-                                    <goal>jar</goal>
-                                </goals>
-                                <configuration>
-                                    <doclint>none</doclint>
-                                </configuration>
-                            </execution>
-                        </executions>
-                    </plugin>
-
-                    <!-- Generates a source code JAR during package -->
-                    <plugin>
-                        <groupId>org.apache.maven.plugins</groupId>
-                        <artifactId>maven-source-plugin</artifactId>
-                        <version>3.3.1</version>
-                        <executions>
-                            <execution>
-                                <id>attach-sources</id>
-                                <goals>
-                                    <goal>jar</goal>
-                                </goals>
-                            </execution>
-                        </executions>
-                    </plugin>
-
                 </plugins>
             </build>
         </profile>

@@ -7,52 +7,27 @@ import static org.knowm.xchange.binance.BinanceExchange.EXCHANGE_TYPE;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Date;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import org.apache.commons.lang3.StringUtils;
 import org.knowm.xchange.binance.BinanceAdapters;
 import org.knowm.xchange.binance.BinanceErrorAdapter;
 import org.knowm.xchange.binance.BinanceExchange;
 import org.knowm.xchange.binance.dto.BinanceException;
 import org.knowm.xchange.binance.dto.ExchangeType;
-import org.knowm.xchange.binance.dto.account.AssetDetail;
-import org.knowm.xchange.binance.dto.account.BinanceCurrencyInfo;
+import org.knowm.xchange.binance.dto.account.*;
 import org.knowm.xchange.binance.dto.account.BinanceCurrencyInfo.Network;
-import org.knowm.xchange.binance.dto.account.BinanceFundingHistoryParams;
-import org.knowm.xchange.binance.dto.account.BinanceMasterAccountTransferHistoryParams;
-import org.knowm.xchange.binance.dto.account.BinanceSubAccountTransferHistoryParams;
-import org.knowm.xchange.binance.dto.account.BinanceTradeFee;
-import org.knowm.xchange.binance.dto.account.DepositAddress;
-import org.knowm.xchange.binance.dto.account.WithdrawResponse;
 import org.knowm.xchange.binance.dto.account.futures.BinanceFutureAccountInformation;
 import org.knowm.xchange.binance.dto.account.futures.BinanceFutureCommissionRate;
 import org.knowm.xchange.client.ResilienceRegistries;
 import org.knowm.xchange.currency.Currency;
 import org.knowm.xchange.derivative.FuturesContract;
-import org.knowm.xchange.dto.account.AccountInfo;
-import org.knowm.xchange.dto.account.AddressWithTag;
-import org.knowm.xchange.dto.account.Fee;
-import org.knowm.xchange.dto.account.FundingRecord;
+import org.knowm.xchange.dto.account.*;
 import org.knowm.xchange.dto.account.FundingRecord.Status;
 import org.knowm.xchange.dto.account.FundingRecord.Type;
-import org.knowm.xchange.dto.account.OpenPosition;
-import org.knowm.xchange.dto.account.Wallet;
 import org.knowm.xchange.instrument.Instrument;
 import org.knowm.xchange.service.account.AccountService;
 import org.knowm.xchange.service.account.params.RequestDepositAddressParams;
-import org.knowm.xchange.service.trade.params.DefaultWithdrawFundsParams;
-import org.knowm.xchange.service.trade.params.HistoryParamsFundingType;
-import org.knowm.xchange.service.trade.params.NetworkWithdrawFundsParams;
-import org.knowm.xchange.service.trade.params.RippleWithdrawFundsParams;
-import org.knowm.xchange.service.trade.params.TradeHistoryParamCurrency;
-import org.knowm.xchange.service.trade.params.TradeHistoryParamLimit;
-import org.knowm.xchange.service.trade.params.TradeHistoryParamPaging;
-import org.knowm.xchange.service.trade.params.TradeHistoryParams;
-import org.knowm.xchange.service.trade.params.TradeHistoryParamsTimeSpan;
-import org.knowm.xchange.service.trade.params.WithdrawFundsParams;
+import org.knowm.xchange.service.trade.params.*;
 
 public class BinanceAccountService extends BinanceAccountServiceRaw implements AccountService {
 
@@ -107,6 +82,34 @@ public class BinanceAccountService extends BinanceAccountServiceRaw implements A
         return Status.COMPLETE;
       default:
         throw new RuntimeException("Unknown binance deposit status: " + status);
+    }
+  }
+
+  /**
+   * Maps fiat order status to FundingRecord.Status. Status values: Processing, Failed, Successful,
+   * Finished, Refunding, Refunded, Refund Failed, Order Partial credit Stopped, Expired
+   */
+  private static FundingRecord.Status fiatOrderStatus(String status) {
+    if (status == null) {
+      return Status.FAILED;
+    }
+    switch (status) {
+      case "Processing":
+      case "Refunding":
+      case "Order Partial credit Stopped":
+        return Status.PROCESSING;
+      case "Successful":
+      case "Finished":
+        return Status.COMPLETE;
+      case "Failed":
+      case "Refund Failed":
+      case "Expired":
+        return Status.FAILED;
+      case "Refunded":
+        return Status.CANCELLED;
+      default:
+        Status resolved = Status.resolveStatus(status);
+        return resolved != null ? resolved : Status.FAILED;
     }
   }
 
@@ -403,8 +406,7 @@ public class BinanceAccountService extends BinanceAccountServiceRaw implements A
                             .type(Type.WITHDRAWAL)
                             .status(withdrawStatus(w.getStatus()))
                             .fee(w.getTransactionFee())
-                            .build()
-                            ));
+                            .build()));
       }
 
       if (deposits) {
@@ -418,8 +420,7 @@ public class BinanceAccountService extends BinanceAccountServiceRaw implements A
                             .date(new Date(d.getInsertTime()))
                             .currency(Currency.getInstance(d.getCoin()))
                             .amount(d.getAmount())
-                            .blockchainTransactionHash(
-                            d.getTxId())
+                            .blockchainTransactionHash(d.getTxId())
                             .type(Type.DEPOSIT)
                             .status(depositStatus(d.getStatus()))
                             .build()));
@@ -434,12 +435,11 @@ public class BinanceAccountService extends BinanceAccountServiceRaw implements A
                             .date(new Date(a.getDivTime()))
                             .currency(Currency.getInstance(a.getAsset()))
                             .amount(a.getAmount())
-                            .blockchainTransactionHash(
-                            String.valueOf(a.getTranId()))
+                            .blockchainTransactionHash(String.valueOf(a.getTranId()))
                             .type(Type.OTHER_INFLOW)
                             .status(Status.COMPLETE)
-                            .description(
-                            a.getEnInfo()).build()));
+                            .description(a.getEnInfo())
+                            .build()));
       }
 
       final String finalEmail = email;
@@ -479,6 +479,41 @@ public class BinanceAccountService extends BinanceAccountServiceRaw implements A
                             .build()));
       }
 
+      // Fetch fiat deposit/withdrawal history
+      if (deposits) {
+        super.getFiatOrders("0", startTime, endTime, page, limit)
+            .forEach(
+                f ->
+                    result.add(
+                        FundingRecord.builder()
+                            .internalId(f.getOrderNo())
+                            .date(new Date(f.getCreateTime()))
+                            .currency(Currency.getInstance(f.getFiatCurrency()))
+                            .amount(f.getAmount())
+                            .fee(f.getTotalFee())
+                            .type(Type.DEPOSIT)
+                            .status(fiatOrderStatus(f.getStatus()))
+                            .description(f.getMethod())
+                            .build()));
+      }
+
+      if (withdrawals) {
+        super.getFiatOrders("1", startTime, endTime, page, limit)
+            .forEach(
+                f ->
+                    result.add(
+                        FundingRecord.builder()
+                            .internalId(f.getOrderNo())
+                            .date(new Date(f.getCreateTime()))
+                            .currency(Currency.getInstance(f.getFiatCurrency()))
+                            .amount(f.getAmount())
+                            .fee(f.getTotalFee())
+                            .type(Type.WITHDRAWAL)
+                            .status(fiatOrderStatus(f.getStatus()))
+                            .description(f.getMethod())
+                            .build()));
+      }
+
       return result;
     } catch (BinanceException e) {
       throw BinanceErrorAdapter.adapt(e);
@@ -486,9 +521,53 @@ public class BinanceAccountService extends BinanceAccountServiceRaw implements A
   }
 
   @Override
-  public boolean setLeverage(Instrument instrument, int leverage) throws IOException {
+  public boolean setLeverage(Instrument instrument, int leverage, Object... args)
+      throws IOException {
     if (instrument instanceof FuturesContract) {
       return setLeverageRaw(instrument, leverage).leverage == leverage;
     } else return false;
+  }
+
+  public BinanceSimpleAccount getSimpleAccount() throws IOException {
+    try {
+      return super.getSimpleAccount();
+    } catch (BinanceException e) {
+      throw BinanceErrorAdapter.adapt(e);
+    }
+  }
+
+  public List<BinanceFlexiblePosition> getFlexiblePositions(
+      String asset, String productId, Long current, Long size) throws IOException {
+    try {
+      BinanceFlexiblePositionResponse response =
+          super.getFlexiblePositionsRaw(asset, productId, current, size);
+      return response != null ? response.getData() : List.of();
+    } catch (BinanceException e) {
+      throw BinanceErrorAdapter.adapt(e);
+    }
+  }
+
+  public List<BinanceLockedPosition> getLockedPositions(
+      String asset, Long positionId, String projectId, Long current, Long size) throws IOException {
+    try {
+      BinanceLockedPositionResponse response =
+          super.getLockedPositionsRaw(asset, positionId, projectId, current, size);
+      return response != null ? response.getData() : List.of();
+    } catch (BinanceException e) {
+      throw BinanceErrorAdapter.adapt(e);
+    }
+  }
+
+  public boolean setDualSidePositionMode(boolean dualSidePosition) throws IOException {
+    try {
+      return super.setDualSidePosition(dualSidePosition).isSuccess();
+    } catch (BinanceException e) {
+      if (e.getCode() == -4059) {
+        // {"code":-4059,"msg":"No need to change position side."}: the requested mode is already
+        // set
+        return true;
+      }
+      throw BinanceErrorAdapter.adapt(e);
+    }
   }
 }

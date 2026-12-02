@@ -2,23 +2,25 @@ package org.knowm.xchange.dto.trade;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.Date;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
+import org.knowm.xchange.currency.Currency;
 import org.knowm.xchange.currency.CurrencyPair;
 import org.knowm.xchange.dto.Order;
 import org.knowm.xchange.utils.ObjectMapperHelper;
 
-public class MarketOrderTest {
+class MarketOrderTest {
   @Test
-  public void testBuilder() {
+  void builder() {
     final Order.OrderType type = Order.OrderType.BID;
     final BigDecimal originalAmount = new BigDecimal("99.401");
     final BigDecimal cumulativeAmount = new BigDecimal("44.401");
     final BigDecimal averagePrice = new BigDecimal("255.00");
     final CurrencyPair currencyPair = CurrencyPair.LTC_BTC;
     final BigDecimal fee = new BigDecimal("22.2");
+    final Currency feeCurrency = Currency.USD;
+    final String leverage = "5";
     final String userReference = "123";
     final Date timestamp = new Date();
     final String id = "id";
@@ -34,6 +36,8 @@ public class MarketOrderTest {
             .id(id)
             .flag(TestFlags.TEST1)
             .fee(fee)
+            .feeCurrency(feeCurrency)
+            .leverage(leverage)
             .userReference(userReference)
             .build();
 
@@ -49,11 +53,13 @@ public class MarketOrderTest {
     assertThat(copy.hasFlag(TestFlags.TEST1));
     assertThat(copy.getStatus()).isEqualTo(status);
     assertThat(copy.getFee()).isEqualTo(fee);
+    assertThat(copy.getFeeCurrency()).isEqualTo(feeCurrency);
+    assertThat(copy.getLeverage()).isEqualTo(leverage);
     assertThat(copy.getUserReference()).isEqualTo(userReference);
   }
 
   @Test
-  public void testBuilderFrom() throws IOException {
+  void builderFrom() throws Exception {
     final Order.OrderType type = Order.OrderType.ASK;
     final BigDecimal originalAmount = new BigDecimal("100.501");
     final BigDecimal cumulativeAmount = new BigDecimal("44.401");
@@ -77,13 +83,15 @@ public class MarketOrderTest {
             status);
     original.addOrderFlag(TestFlags.TEST1);
     original.addOrderFlag(TestFlags.TEST3);
+    original.setFeeCurrency(Currency.USD);
+    original.setLeverage("10");
     final MarketOrder copy = MarketOrder.Builder.from(original).build();
 
     assertThat(copy).isEqualToComparingFieldByField(original);
   }
 
   @Test
-  public void testSerializeDeserialize() throws IOException {
+  void serializeDeserialize() throws Exception {
     final Order.OrderType type = Order.OrderType.ASK;
     final BigDecimal originalAmount = new BigDecimal("100.501");
     final BigDecimal cumulativeAmount = new BigDecimal("44.401");
@@ -107,6 +115,8 @@ public class MarketOrderTest {
             status);
     original.addOrderFlag(TestFlags.TEST1);
     original.addOrderFlag(TestFlags.TEST3);
+    original.setFeeCurrency(Currency.USD);
+    original.setLeverage("10");
 
     MarketOrder jsonCopy = ObjectMapperHelper.viaJSON(original);
     assertThat(jsonCopy).isEqualToComparingFieldByField(original);

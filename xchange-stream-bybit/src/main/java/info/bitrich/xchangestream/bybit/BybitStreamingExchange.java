@@ -5,12 +5,13 @@ import info.bitrich.xchangestream.core.StreamingExchange;
 import info.bitrich.xchangestream.service.netty.ConnectionStateModel.State;
 import io.reactivex.rxjava3.core.Completable;
 import io.reactivex.rxjava3.core.Observable;
-import java.util.ArrayList;
-import java.util.List;
 import org.knowm.xchange.bybit.BybitExchange;
 import org.knowm.xchange.bybit.dto.BybitCategory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public class BybitStreamingExchange extends BybitExchange implements StreamingExchange {
 
@@ -41,14 +42,21 @@ public class BybitStreamingExchange extends BybitExchange implements StreamingEx
   @Override
   protected void initServices() {
     super.initServices();
+    applyWebsocketTimeouts(exchangeSpecification);
     this.streamingService = new BybitStreamingService(getApiUrl(), exchangeSpecification);
+    applyStreamingSpecification(exchangeSpecification, streamingService);
     if (isApiKeyValid()) {
       this.streamingUserDataService =
           new BybitUserDataStreamingService(getApiUrlWithAuth(), exchangeSpecification);
-      this.streamingUserTradeService = new BybitUserTradeStreamingService(getTradeApiUrlWithAuth(),exchangeSpecification);
+      applyStreamingSpecification(exchangeSpecification, streamingUserDataService);
+      this.streamingUserTradeService =
+          new BybitUserTradeStreamingService(getTradeApiUrlWithAuth(), exchangeSpecification);
+      applyStreamingSpecification(exchangeSpecification, streamingUserTradeService);
     }
     this.streamingMarketDataService = new BybitStreamingMarketDataService(streamingService);
-    this.streamingTradeService = new BybitStreamingTradeService(streamingUserDataService,streamingUserTradeService,getResilienceRegistries(), this);
+    this.streamingTradeService =
+        new BybitStreamingTradeService(
+            streamingUserDataService, streamingUserTradeService, getResilienceRegistries(), this);
   }
 
   private String getTradeApiUrlWithAuth() {
@@ -69,8 +77,7 @@ public class BybitStreamingExchange extends BybitExchange implements StreamingEx
 
   private String getApiUrl() {
     String apiUrl;
-    if (Boolean.TRUE.equals(
-        exchangeSpecification.getExchangeSpecificParametersItem(SPECIFIC_PARAM_TESTNET))) {
+    if (Boolean.TRUE.equals(exchangeSpecification.getExchangeSpecificParametersItem(USE_SANDBOX))) {
       apiUrl = TESTNET_URI;
     } else {
       apiUrl = URI;
@@ -196,4 +203,8 @@ public class BybitStreamingExchange extends BybitExchange implements StreamingEx
     }
   }
 
+  @Override
+  public Observable<Object> connectionIdle() {
+    return streamingService.subscribeIdle();
+  }
 }

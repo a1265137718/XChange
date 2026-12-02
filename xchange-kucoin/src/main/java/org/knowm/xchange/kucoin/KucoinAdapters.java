@@ -11,17 +11,17 @@ import static org.knowm.xchange.kucoin.dto.KucoinOrderFlags.HIDDEN;
 import static org.knowm.xchange.kucoin.dto.KucoinOrderFlags.ICEBERG;
 import static org.knowm.xchange.kucoin.dto.KucoinOrderFlags.POST_ONLY;
 
-import com.google.common.base.MoreObjects;
-import com.google.common.collect.Ordering;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.math.RoundingMode;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.knowm.xchange.currency.Currency;
 import org.knowm.xchange.currency.CurrencyPair;
@@ -156,13 +156,13 @@ public class KucoinAdapters {
     List<LimitOrder> asks =
         kc.getAsks().stream()
             .map(PriceAndSize::new)
-            .sorted(Ordering.natural().onResultOf(s -> s.price))
+            .sorted(Comparator.comparing((PriceAndSize s) -> s.price))
             .map(s -> adaptLimitOrder(instrument, ASK, s, timestamp))
             .collect(toCollection(LinkedList::new));
     List<LimitOrder> bids =
         kc.getBids().stream()
             .map(PriceAndSize::new)
-            .sorted(Ordering.natural().onResultOf((PriceAndSize s) -> s.price).reversed())
+            .sorted(Comparator.comparing((PriceAndSize s) -> s.price).reversed())
             .map(s -> adaptLimitOrder(instrument, BID, s, timestamp))
             .collect(toCollection(LinkedList::new));
     return new OrderBook(timestamp, asks, bids, true);
@@ -242,7 +242,7 @@ public class KucoinAdapters {
         builder
             .averagePrice(
                 order.getDealSize().compareTo(BigDecimal.ZERO) == 0
-                    ? MoreObjects.firstNonNull(order.getPrice(), order.getStopPrice())
+                    ? ObjectUtils.defaultIfNull(order.getPrice(), order.getStopPrice())
                     : order.getDealFunds().divide(order.getDealSize(), RoundingMode.HALF_UP))
             .cumulativeAmount(order.getDealSize())
             .fee(order.getFee())
@@ -292,7 +292,7 @@ public class KucoinAdapters {
   public static OrderCreateApiRequest adaptLimitOrder(LimitOrder limitOrder) {
     return ((OrderCreateApiRequest.OrderCreateApiRequestBuilder) adaptOrder(limitOrder))
         .type("limit")
-        .price(limitOrder.getLimitPrice())
+        .price(limitOrder.getLimitPrice().toPlainString())
         .postOnly(limitOrder.hasFlag(POST_ONLY))
         .hidden(limitOrder.hasFlag(HIDDEN))
         .iceberg(limitOrder.hasFlag(ICEBERG))
@@ -302,9 +302,9 @@ public class KucoinAdapters {
   public static OrderCreateApiRequest adaptStopOrder(StopOrder stopOrder) {
     return ((OrderCreateApiRequest.OrderCreateApiRequestBuilder) adaptOrder(stopOrder))
         .type(stopOrder.getLimitPrice() == null ? "market" : "limit")
-        .price(stopOrder.getLimitPrice())
+        .price(stopOrder.getLimitPrice().toPlainString())
         .stop(stopOrder.getType().equals(ASK) ? "loss" : "entry")
-        .stopPrice(stopOrder.getStopPrice())
+        .stopPrice(stopOrder.getStopPrice().toPlainString())
         .build();
   }
 
@@ -316,11 +316,11 @@ public class KucoinAdapters {
     // on buy order amount corresponds to counter currency
     if (marketOrder.getType() == BID) {
       builder.size(null);
-      builder.funds(marketOrder.getOriginalAmount());
+      builder.funds(marketOrder.getOriginalAmount().toPlainString());
     }
     // on sell order amount corresponds to base currency
     else if (marketOrder.getType() == ASK) {
-      builder.size(marketOrder.getOriginalAmount());
+      builder.size(marketOrder.getOriginalAmount().toPlainString());
       builder.funds(null);
     }
 
@@ -353,7 +353,7 @@ public class KucoinAdapters {
     }
     return request
         .symbol(adaptCurrencyPair((CurrencyPair) order.getInstrument()))
-        .size(order.getOriginalAmount())
+        .size(order.getOriginalAmount().toPlainString())
         .side(adaptSide(order.getType()));
   }
 

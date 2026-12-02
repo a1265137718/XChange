@@ -83,43 +83,56 @@ public class BinanceStreamingAdapters {
         .side(BinanceAdapters.convert(limitOrder.getType()))
         .orderId(id)
         .origClientOrderId(limitOrder.getUserReference())
-        .price(limitOrder.getLimitPrice())
-        .quantity(limitOrder.getOriginalAmount())
-        .timestamp(System.currentTimeMillis()).build();
+        .price(limitOrder.getLimitPrice().toPlainString())
+        .quantity(limitOrder.getOriginalAmount().toPlainString())
+        .timestamp(System.currentTimeMillis())
+        .build();
   }
 
   public static BinanceWebsocketPlaceOrderPayload adaptPlaceOrder(Order order) {
     boolean reduceOnly = false;
+    String positionSide = BinanceAdapters.getPositionSide(order);
     if (order.getInstrument() instanceof FuturesContract) {
-      switch (order.getType()) {
-        case EXIT_ASK:
-        case EXIT_BID:
-          reduceOnly = true;
-          break;
+      if (positionSide == null) {
+        switch (order.getType()) {
+          case EXIT_ASK:
+          case EXIT_BID:
+            reduceOnly = true;
+            break;
+        }
       }
-      BinanceWebsocketPlaceOrderPayload payload = null;
-      if (order instanceof LimitOrder) {
-        TimeInForce tif = BinanceAdapters.getOrderFlag(order, TimeInForce.class).orElse(TimeInForce.GTC);
-        payload = BinanceWebsocketPlaceOrderPayload.builder().type(OrderType.LIMIT).symbol(BinanceAdapters.toSymbol(order.getInstrument()))
-            .side(BinanceAdapters.convert(order.getType()))
-            .reduceOnly(reduceOnly)
-            .quantity(order.getOriginalAmount())
-            .price(((LimitOrder) order).getLimitPrice())
-            .timestamp(System.currentTimeMillis())
-            .timeInForce(tif)
-            .newClientOrderId(order.getUserReference()).build();
-        return payload;
-      } else if (order instanceof MarketOrder) {
-        payload = BinanceWebsocketPlaceOrderPayload.builder().type(OrderType.MARKET).symbol(BinanceAdapters.toSymbol(order.getInstrument()))
-            .side(BinanceAdapters.convert(order.getType()))
-            .reduceOnly(reduceOnly)
-            .quantity(order.getOriginalAmount())
-            .timestamp(System.currentTimeMillis())
-            .newClientOrderId(order.getUserReference()).build();
-      }
-      return payload;
     }
-    return null;
+    BinanceWebsocketPlaceOrderPayload payload = null;
+    if (order instanceof LimitOrder) {
+      TimeInForce tif =
+          BinanceAdapters.getOrderFlag(order, TimeInForce.class).orElse(TimeInForce.GTC);
+      payload =
+          BinanceWebsocketPlaceOrderPayload.builder()
+              .type(OrderType.LIMIT)
+              .symbol(BinanceAdapters.toSymbol(order.getInstrument()))
+              .side(BinanceAdapters.convert(order.getType()))
+              .reduceOnly(reduceOnly ? true : null) // dont send if false(for spot)
+              .quantity(order.getOriginalAmount().toPlainString())
+              .price(((LimitOrder) order).getLimitPrice().toPlainString())
+              .timestamp(System.currentTimeMillis())
+              .timeInForce(tif)
+              .newClientOrderId(order.getUserReference())
+              .positionSide(positionSide)
+              .build();
+      return payload;
+    } else if (order instanceof MarketOrder) {
+      payload =
+          BinanceWebsocketPlaceOrderPayload.builder()
+              .type(OrderType.MARKET)
+              .symbol(BinanceAdapters.toSymbol(order.getInstrument()))
+              .side(BinanceAdapters.convert(order.getType()))
+              .reduceOnly(reduceOnly ? true : null) // dont send if false(for spot)
+              .quantity(order.getOriginalAmount().toPlainString())
+              .timestamp(System.currentTimeMillis())
+              .newClientOrderId(order.getUserReference())
+              .positionSide(positionSide)
+              .build();
+    }
+    return payload;
   }
-
 }

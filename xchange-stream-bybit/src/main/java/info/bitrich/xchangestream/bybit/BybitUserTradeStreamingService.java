@@ -1,35 +1,22 @@
 package info.bitrich.xchangestream.bybit;
 
-import static info.bitrich.xchangestream.bybit.BybitStreamAdapters.adaptBatchAmendOrder;
-import static org.knowm.xchange.bybit.BybitAdapters.adaptChangeOrder;
-import static org.knowm.xchange.bybit.BybitAdapters.adaptLimitOrder;
-import static org.knowm.xchange.bybit.BybitAdapters.adaptMarketOrder;
-import static org.knowm.xchange.bybit.BybitAdapters.convertToBybitSymbol;
-import static org.knowm.xchange.utils.DigestUtils.bytesToHex;
-
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
-import dto.BybitSubscribeMessage;
-import dto.trade.BybitOrderMessage;
-import dto.trade.BybitOrderMessage.Header;
-import dto.trade.BybitStreamBatchAmendOrdersPayload;
+import info.bitrich.xchangestream.bybit.dto.BybitSubscribeMessage;
+import info.bitrich.xchangestream.bybit.dto.trade.BybitOrderMessage;
+import info.bitrich.xchangestream.bybit.dto.trade.BybitOrderMessage.BybitHeader;
+import info.bitrich.xchangestream.bybit.dto.trade.BybitStreamBatchAmendOrdersPayload;
+import info.bitrich.xchangestream.bybit.dto.trade.BybitStreamBatchCancelOrdersPayload;
+import info.bitrich.xchangestream.bybit.dto.trade.BybitStreamBatchCancelOrdersPayload.BybitStreamBatchCancelOrderPayload;
 import info.bitrich.xchangestream.service.netty.JsonNettyStreamingService;
 import info.bitrich.xchangestream.service.netty.WebSocketClientCompressionAllowClientNoContextHandler;
 import io.netty.handler.codec.http.websocketx.extensions.WebSocketClientExtensionHandler;
 import io.reactivex.rxjava3.core.Completable;
 import io.reactivex.rxjava3.core.CompletableSource;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.security.InvalidKeyException;
-import java.security.NoSuchAlgorithmException;
-import java.time.Instant;
-import java.util.List;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
-import javax.crypto.Mac;
-import javax.crypto.SecretKey;
-import javax.crypto.spec.SecretKeySpec;
+import io.reactivex.rxjava3.core.Observable;
+import io.reactivex.rxjava3.disposables.CompositeDisposable;
+import io.reactivex.rxjava3.disposables.Disposable;
 import lombok.Getter;
 import org.knowm.xchange.ExchangeSpecification;
 import org.knowm.xchange.bybit.dto.BybitCategory;
@@ -44,21 +31,49 @@ import org.knowm.xchange.service.BaseParamsDigest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import javax.crypto.Mac;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.InvalidKeyException;
+import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import static info.bitrich.xchangestream.bybit.BybitStreamAdapters.adaptBatchAmendOrder;
+import static info.bitrich.xchangestream.core.StreamingExchange.*;
+import static org.knowm.xchange.bybit.BybitAdapters.*;
+import static org.knowm.xchange.utils.DigestUtils.bytesToHex;
 
 public class BybitUserTradeStreamingService extends JsonNettyStreamingService {
 
   private static final Logger LOG = LoggerFactory.getLogger(BybitUserTradeStreamingService.class);
   private final ExchangeSpecification spec;
+  private Disposable pingPongSubscription;
+  private final Observable<Long> pingPongSrc = Observable.interval(15, 20, TimeUnit.SECONDS);
   public static final String ORDER_CREATE = "order.create";
+  public static final String BATCH_ORDER_CREATE = "order.create-batch";
   public static final String ORDER_CHANGE = "order.amend";
   public static final String BATCH_ORDER_CHANGE = "order.amend-batch";
   public static final String ORDER_CANCEL = "order.cancel";
-  @Getter
-  private boolean isAuthorized = false;
+  public static final String BATCH_ORDER_CANCEL = "order.cancel-batch";
+  @Getter private boolean isAuthorized = false;
+  private final CompositeDisposable compositeDisposable = new CompositeDisposable();
   private String connId;
 
   public BybitUserTradeStreamingService(String apiUrl, ExchangeSpecification spec) {
-    super(apiUrl);
+    super(
+        apiUrl,
+        65536,
+        (Duration) spec.getExchangeSpecificParametersItem(WS_CONNECTION_TIMEOUT),
+        (Duration) spec.getExchangeSpecificParametersItem(WS_RETRY_DURATION),
+        (Integer) spec.getExchangeSpecificParametersItem(WS_IDLE_TIMEOUT));
     this.spec = spec;
   }
 
@@ -70,8 +85,24 @@ public class BybitUserTradeStreamingService extends JsonNettyStreamingService {
             (completable) -> {
               LOG.info("Connect to BybitUserTradeStream with auth");
               login();
+              pingPongDisconnectIfConnected();
+              pingPongSubscription =
+                  pingPongSrc.subscribe(o -> this.sendMessage("{\"op\":\"ping\"}"));
+              Disposable disposable =
+                  subscribeDisconnect()
+                      .subscribe(
+                          obj -> {
+                            isAuthorized = false;
+                          });
+              compositeDisposable.add(disposable);
               completable.onComplete();
             });
+  }
+
+  @Override
+  public Completable disconnect() {
+    compositeDisposable.clear();
+    return super.disconnect();
   }
 
   private void login() {
@@ -106,14 +137,24 @@ public class BybitUserTradeStreamingService extends JsonNettyStreamingService {
       LOG.error("Error parsing incoming message to JSON: {}", message);
       return;
     }
-    if (jsonNode.has("op") && jsonNode.get("op").asText().equals("auth")) {
-      if (jsonNode.has("retMsg") && jsonNode.get("retMsg").asText().equals("OK")) {
-        connId = jsonNode.get("connId").asText();
-        isAuthorized = true;
-        LOG.debug("Successfully authenticated to trade URI");
-        return;
-      } else {
-        throw new ExchangeException(jsonNode.get("retMsg").asText());
+    if (jsonNode.has("op")) {
+      switch (jsonNode.get("op").asText()) {
+        case "auth":
+          {
+            if (jsonNode.has("retMsg") && jsonNode.get("retMsg").asText().equals("OK")) {
+              connId = jsonNode.get("connId").asText();
+              isAuthorized = true;
+              LOG.info("Successfully authenticated to trade URI");
+              return;
+            } else {
+              throw new ExchangeException(jsonNode.get("retMsg").asText());
+            }
+          }
+        case "pong":
+          {
+            LOG.debug("Received PONG message: {}", message);
+            return;
+          }
       }
     }
     handleMessage(jsonNode);
@@ -136,43 +177,78 @@ public class BybitUserTradeStreamingService extends JsonNettyStreamingService {
 
   @Override
   public String getSubscribeMessage(String channelName, Object... args) throws IOException {
-    Header header = new Header(String.valueOf(System.currentTimeMillis()), "5000", "");
+    BybitHeader header = new BybitHeader(String.valueOf(System.currentTimeMillis()), "5000", "");
     BybitCategory category = (BybitCategory) args[2];
     List<BybitPlaceOrderPayload> bybitPlaceOrderPayload = null;
     BybitOrderMessage<?> bybitOrderMessage = null;
     String reqId = args[1].toString();
     switch (channelName) {
-      case ORDER_CREATE: {
-        if (args[0] instanceof LimitOrder) {
-          LimitOrder limitOrder = (LimitOrder) args[0];
-          bybitPlaceOrderPayload = List.of(adaptLimitOrder(limitOrder, category));
-        } else if (args[0] instanceof MarketOrder) {
-          MarketOrder marketOrders = (MarketOrder) args[0];
-          bybitPlaceOrderPayload = List.of(adaptMarketOrder(marketOrders, category));
+      case ORDER_CREATE:
+        {
+          if (args[0] instanceof LimitOrder) {
+            LimitOrder limitOrder = (LimitOrder) args[0];
+            bybitPlaceOrderPayload = List.of(adaptLimitOrder(limitOrder, category));
+          } else if (args[0] instanceof MarketOrder) {
+            MarketOrder marketOrders = (MarketOrder) args[0];
+            bybitPlaceOrderPayload = List.of(adaptMarketOrder(marketOrders, category));
+          }
+          bybitOrderMessage =
+              new BybitOrderMessage<>(reqId, header, channelName, bybitPlaceOrderPayload);
+          break;
         }
-        bybitOrderMessage = new BybitOrderMessage<>(reqId, header, channelName, bybitPlaceOrderPayload);
-        break;
-      }
-      case ORDER_CHANGE: {
-        LimitOrder limitOrder = (LimitOrder) args[0];
-        List<BybitAmendOrderPayload> bybitAmendOrderPayload = List.of(adaptChangeOrder(limitOrder, category));
-        bybitOrderMessage = new BybitOrderMessage<>(reqId, header, channelName, bybitAmendOrderPayload);
-        break;
-      }
-      case BATCH_ORDER_CHANGE: {
-        LimitOrder[] limitOrders = objectMapper.readValue(args[0].toString(), new TypeReference<>() {
-        });
-        List<BybitStreamBatchAmendOrdersPayload> bybitStreamBatchAmendOrdersPayload = List.of(adaptBatchAmendOrder(limitOrders, category));
-        bybitOrderMessage = new BybitOrderMessage<>(reqId, header, channelName, bybitStreamBatchAmendOrdersPayload);
-        break;
-      }
-      case ORDER_CANCEL: {
-        BybitCancelOrderParams params = (BybitCancelOrderParams) args[0];
-        List<BybitCancelOrderPayload> bybitCancelOrderPayload = List.of(new BybitCancelOrderPayload(category, convertToBybitSymbol(params.getInstrument()),
-            params.getOrderId(), params.getUserReference()));
-        bybitOrderMessage = new BybitOrderMessage<>(reqId, header, channelName, bybitCancelOrderPayload);
-        break;
-      }
+      case ORDER_CHANGE:
+        {
+          LimitOrder limitOrder = (LimitOrder) args[0];
+          List<BybitAmendOrderPayload> bybitAmendOrderPayload =
+              List.of(adaptChangeOrder(limitOrder, category));
+          bybitOrderMessage =
+              new BybitOrderMessage<>(reqId, header, channelName, bybitAmendOrderPayload);
+          break;
+        }
+      case BATCH_ORDER_CHANGE:
+        {
+          LimitOrder[] limitOrders =
+              objectMapper.readValue(args[0].toString(), new TypeReference<>() {});
+          List<BybitStreamBatchAmendOrdersPayload> bybitStreamBatchAmendOrdersPayload =
+              List.of(adaptBatchAmendOrder(limitOrders, category));
+          bybitOrderMessage =
+              new BybitOrderMessage<>(
+                  reqId, header, channelName, bybitStreamBatchAmendOrdersPayload);
+          break;
+        }
+      case ORDER_CANCEL:
+        {
+          BybitCancelOrderParams params = (BybitCancelOrderParams) args[0];
+          List<BybitCancelOrderPayload> bybitCancelOrderPayload =
+              List.of(
+                  new BybitCancelOrderPayload(
+                      category,
+                      convertToBybitSymbol(params.getInstrument()),
+                      params.getOrderId(),
+                      params.getUserReference()));
+          bybitOrderMessage =
+              new BybitOrderMessage<>(reqId, header, channelName, bybitCancelOrderPayload);
+          break;
+        }
+      case BATCH_ORDER_CANCEL:
+        {
+          BybitCancelOrderParams[] params =
+              objectMapper.readValue(args[0].toString(), new TypeReference<>() {});
+          List<BybitStreamBatchCancelOrderPayload> bybitBatchCancelOrderPayload = new ArrayList<>();
+          for (BybitCancelOrderParams param : params) {
+            bybitBatchCancelOrderPayload.add(
+                new BybitStreamBatchCancelOrderPayload(
+                    convertToBybitSymbol(param.getInstrument()),
+                    param.getOrderId(),
+                    param.getUserReference()));
+          }
+          List<BybitStreamBatchCancelOrdersPayload> bybitBatchCancelOrdersPayload =
+              List.of(
+                  new BybitStreamBatchCancelOrdersPayload(category, bybitBatchCancelOrderPayload));
+          bybitOrderMessage =
+              new BybitOrderMessage<>(reqId, header, channelName, bybitBatchCancelOrdersPayload);
+          break;
+        }
     }
     return objectMapper.writeValueAsString(bybitOrderMessage);
   }
@@ -182,9 +258,21 @@ public class BybitUserTradeStreamingService extends JsonNettyStreamingService {
     return null;
   }
 
+  public void pingPongDisconnectIfConnected() {
+    if (pingPongSubscription != null && !pingPongSubscription.isDisposed()) {
+      pingPongSubscription.dispose();
+    }
+  }
+
   @Override
   public void sendMessage(String message) {
-    LOG.debug("Sending message: {}", message);
-    super.sendMessage(message);
+    if (message != null) {
+      super.sendMessage(message);
+    }
+  }
+
+  @Override
+  public void resubscribeChannels() {
+
   }
 }

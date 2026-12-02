@@ -2,7 +2,6 @@ package info.bitrich.xchangestream.binance.dto.trade;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import java.math.BigDecimal;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.Setter;
@@ -13,8 +12,8 @@ import org.knowm.xchange.binance.dto.trade.OrderType;
 import org.knowm.xchange.binance.dto.trade.TimeInForce;
 
 /**
- * DTO representing Binance Futures new order request parameters.
- * Fields map 1:1 to Binance API docs. Optional fields may be null and are omitted from JSON.
+ * DTO representing Binance Futures new order request parameters. Fields map 1:1 to Binance API
+ * docs. Optional fields may be null and are omitted from JSON.
  */
 @Getter
 @ToString
@@ -30,26 +29,27 @@ public class BinanceWebsocketPlaceOrderPayload {
   // Optional / conditional
   private final String positionSide; // ENUM NO (BOTH/LONG/SHORT)
   private final TimeInForce timeInForce; // ENUM NO
-  private final BigDecimal quantity; // DECIMAL NO
+  private final String quantity; // DECIMAL NO
   private final Boolean reduceOnly; // STRING NO -> boolean-like
-  private final BigDecimal price; // DECIMAL NO
+  private final String price; // DECIMAL NO
   private final String newClientOrderId; // STRING NO
-  private final BigDecimal stopPrice; // DECIMAL NO
+  private final String stopPrice; // DECIMAL NO
   private final Boolean closePosition; // STRING NO -> boolean-like
-  private final BigDecimal activationPrice; // DECIMAL NO
-  private final BigDecimal callbackRate; // DECIMAL NO
+  private final String activationPrice; // DECIMAL NO
+  private final String callbackRate; // DECIMAL NO
   private final WorkingType workingType; // ENUM NO
   private final Boolean priceProtect; // STRING NO -> boolean-like
   private final BinanceNewOrder.NewOrderResponseType newOrderRespType; // ENUM NO
   private final PriceMatch priceMatch; // ENUM NO
   private final SelfTradePreventionMode selfTradePreventionMode; // ENUM NO
   private final Long goodTillDate; // LONG NO
-  @Setter
-  private Long recvWindow; // LONG NO
-  @Setter
-  private Long timestamp; // LONG YES
+  @Setter private Long recvWindow; // LONG NO
+  @Setter private Long timestamp; // LONG YES
 
-  public enum WorkingType { MARK_PRICE, CONTRACT_PRICE }
+  public enum WorkingType {
+    MARK_PRICE,
+    CONTRACT_PRICE
+  }
 
   public enum PriceMatch {
     OPPONENT,
@@ -62,7 +62,12 @@ public class BinanceWebsocketPlaceOrderPayload {
     QUEUE_20
   }
 
-  public enum SelfTradePreventionMode { NONE, EXPIRE_TAKER, EXPIRE_MAKER, EXPIRE_BOTH }
+  public enum SelfTradePreventionMode {
+    NONE,
+    EXPIRE_TAKER,
+    EXPIRE_MAKER,
+    EXPIRE_BOTH
+  }
 
   public BinanceWebsocketPlaceOrderPayload(
       @JsonProperty("symbol") String symbol,
@@ -70,14 +75,14 @@ public class BinanceWebsocketPlaceOrderPayload {
       @JsonProperty("type") OrderType type,
       @JsonProperty("positionSide") String positionSide,
       @JsonProperty("timeInForce") TimeInForce timeInForce,
-      @JsonProperty("quantity") BigDecimal quantity,
+      @JsonProperty("quantity") String quantity,
       @JsonProperty("reduceOnly") Boolean reduceOnly,
-      @JsonProperty("price") BigDecimal price,
+      @JsonProperty("price") String price,
       @JsonProperty("newClientOrderId") String newClientOrderId,
-      @JsonProperty("stopPrice") BigDecimal stopPrice,
+      @JsonProperty("stopPrice") String stopPrice,
       @JsonProperty("closePosition") Boolean closePosition,
-      @JsonProperty("activationPrice") BigDecimal activationPrice,
-      @JsonProperty("callbackRate") BigDecimal callbackRate,
+      @JsonProperty("activationPrice") String activationPrice,
+      @JsonProperty("callbackRate") String callbackRate,
       @JsonProperty("workingType") WorkingType workingType,
       @JsonProperty("priceProtect") Boolean priceProtect,
       @JsonProperty("newOrderRespType") BinanceNewOrder.NewOrderResponseType newOrderRespType,

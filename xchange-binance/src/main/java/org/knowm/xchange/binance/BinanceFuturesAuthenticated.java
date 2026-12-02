@@ -1,14 +1,6 @@
 package org.knowm.xchange.binance;
 
-import jakarta.ws.rs.DELETE;
-import jakarta.ws.rs.FormParam;
-import jakarta.ws.rs.GET;
-import jakarta.ws.rs.HeaderParam;
-import jakarta.ws.rs.POST;
-import jakarta.ws.rs.PUT;
-import jakarta.ws.rs.Path;
-import jakarta.ws.rs.Produces;
-import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -17,14 +9,7 @@ import org.knowm.xchange.binance.dto.BinanceException;
 import org.knowm.xchange.binance.dto.account.futures.BinanceFutureAccountInformation;
 import org.knowm.xchange.binance.dto.account.futures.BinanceFutureCommissionRate;
 import org.knowm.xchange.binance.dto.account.futures.BinancePosition;
-import org.knowm.xchange.binance.dto.trade.BinanceCancelledOrder;
-import org.knowm.xchange.binance.dto.trade.BinanceNewOrder;
-import org.knowm.xchange.binance.dto.trade.BinanceOrder;
-import org.knowm.xchange.binance.dto.trade.BinanceTrade;
-import org.knowm.xchange.binance.dto.trade.MarginType;
-import org.knowm.xchange.binance.dto.trade.OrderSide;
-import org.knowm.xchange.binance.dto.trade.OrderType;
-import org.knowm.xchange.binance.dto.trade.TimeInForce;
+import org.knowm.xchange.binance.dto.trade.*;
 import org.knowm.xchange.binance.dto.trade.futures.BinanceChangeStatus;
 import org.knowm.xchange.binance.dto.trade.futures.BinanceFutureNewOrder;
 import org.knowm.xchange.binance.dto.trade.futures.BinanceSetLeverage;
@@ -68,11 +53,11 @@ public interface BinanceFuturesAuthenticated extends BinanceFutures {
   @GET
   @Path("fapi/v3/account")
   BinanceFutureAccountInformation futuresV3Account(
-          @QueryParam("recvWindow") Long recvWindow,
-          @QueryParam("timestamp") SynchronizedValueFactory<Long> timestamp,
-          @HeaderParam(X_MBX_APIKEY) String apiKey,
-          @QueryParam(SIGNATURE) ParamsDigest signature)
-          throws IOException, BinanceException;
+      @QueryParam("recvWindow") Long recvWindow,
+      @QueryParam("timestamp") SynchronizedValueFactory<Long> timestamp,
+      @HeaderParam(X_MBX_APIKEY) String apiKey,
+      @QueryParam(SIGNATURE) ParamsDigest signature)
+      throws IOException, BinanceException;
 
   /**
    * Send in a new futures order
@@ -102,6 +87,7 @@ public interface BinanceFuturesAuthenticated extends BinanceFutures {
       @FormParam("symbol") String symbol,
       @FormParam("side") OrderSide side,
       @FormParam("type") OrderType type,
+      @FormParam("positionSide") String positionSide,
       @FormParam("timeInForce") TimeInForce timeInForce,
       @FormParam("quantity") BigDecimal quantity,
       @FormParam("reduceOnly") Boolean reduceOnly,
@@ -146,9 +132,10 @@ public interface BinanceFuturesAuthenticated extends BinanceFutures {
       @FormParam("symbol") String symbol,
       @FormParam("side") OrderSide side,
       @FormParam("type") OrderType type,
+      @FormParam("positionSide") String positionSide,
       @FormParam("timeInForce") TimeInForce timeInForce,
       @FormParam("quantity") BigDecimal quantity,
-      @FormParam("reduceOnly") boolean reduceOnly,
+      @FormParam("reduceOnly") Boolean reduceOnly,
       @FormParam("price") BigDecimal price,
       @FormParam("newClientOrderId") String newClientOrderId,
       @FormParam("stopPrice") BigDecimal stopPrice,
@@ -189,9 +176,10 @@ public interface BinanceFuturesAuthenticated extends BinanceFutures {
       @FormParam("symbol") String symbol,
       @FormParam("side") OrderSide side,
       @FormParam("type") OrderType type,
+      @FormParam("positionSide") String positionSide,
       @FormParam("timeInForce") TimeInForce timeInForce,
       @FormParam("quantity") BigDecimal quantity,
-      @FormParam("reduceOnly") boolean reduceOnly,
+      @FormParam("reduceOnly") Boolean reduceOnly,
       @FormParam("price") BigDecimal price,
       @FormParam("newClientOrderId") String newClientOrderId,
       @FormParam("newOrderRespType") BinanceNewOrder.NewOrderResponseType newOrderRespType,
@@ -228,9 +216,10 @@ public interface BinanceFuturesAuthenticated extends BinanceFutures {
       @FormParam("symbol") String symbol,
       @FormParam("side") OrderSide side,
       @FormParam("type") OrderType type,
+      @FormParam("positionSide") String positionSide,
       @FormParam("timeInForce") TimeInForce timeInForce,
       @FormParam("quantity") BigDecimal quantity,
-      @FormParam("reduceOnly") boolean reduceOnly,
+      @FormParam("reduceOnly") Boolean reduceOnly,
       @FormParam("price") BigDecimal price,
       @FormParam("newClientOrderId") String newClientOrderId,
       @FormParam("newOrderRespType") BinanceNewOrder.NewOrderResponseType newOrderRespType,
@@ -607,8 +596,8 @@ public interface BinanceFuturesAuthenticated extends BinanceFutures {
       throws IOException, BinanceException;
 
   /**
-   * Order modify function, currently only LIMIT order modification is supported,
-   * modified orders will be reordered in the match queue
+   * Order modify function, currently only LIMIT order modification is supported, modified orders
+   * will be reordered in the match queue
    *
    * @param orderId optional
    * @param origClientOrderId optional
@@ -641,6 +630,7 @@ public interface BinanceFuturesAuthenticated extends BinanceFutures {
 
   /**
    * All Orders (USER_DATA)
+   *
    * @param symbol
    * @param orderId
    * @param startTime
@@ -656,20 +646,21 @@ public interface BinanceFuturesAuthenticated extends BinanceFutures {
    */
   @GET
   @Path("fapi/v1/allOrders")
-    List<BinanceOrder> getAllFutureOrders(
-        @QueryParam("symbol") String symbol,
-        @QueryParam("orderId") Long orderId,
-        @QueryParam("startTime") Long startTime,
-        @QueryParam("endTime") Long endTime,
-        @QueryParam("limit") Integer limit,
-        @QueryParam("recvWindow") Long recvWindow,
-        @QueryParam("timestamp") SynchronizedValueFactory<Long> timestamp,
-        @HeaderParam(X_MBX_APIKEY) String apiKey,
-        @QueryParam(SIGNATURE) ParamsDigest signature)
-        throws IOException, BinanceException;
+  List<BinanceOrder> getAllFutureOrders(
+      @QueryParam("symbol") String symbol,
+      @QueryParam("orderId") Long orderId,
+      @QueryParam("startTime") Long startTime,
+      @QueryParam("endTime") Long endTime,
+      @QueryParam("limit") Integer limit,
+      @QueryParam("recvWindow") Long recvWindow,
+      @QueryParam("timestamp") SynchronizedValueFactory<Long> timestamp,
+      @HeaderParam(X_MBX_APIKEY) String apiKey,
+      @QueryParam(SIGNATURE) ParamsDigest signature)
+      throws IOException, BinanceException;
 
   /**
    * Change symbol level margin type
+   *
    * @param symbol
    * @param marginType
    * @param recvWindow
@@ -693,6 +684,7 @@ public interface BinanceFuturesAuthenticated extends BinanceFutures {
 
   /**
    * Change user's position mode (Hedge Mode or One-way Mode ) on EVERY symbol
+   *
    * @param dualSidePosition "true": Hedge Mode; "false": One-way Mode
    * @param recvWindow
    * @param timestamp
@@ -704,16 +696,15 @@ public interface BinanceFuturesAuthenticated extends BinanceFutures {
    */
   @POST
   @Path("/fapi/v1/positionSide/dual")
-    BinanceChangeStatus setDualSidePosition(
-        @FormParam("dualSidePosition") boolean dualSidePosition,
-        @FormParam("recvWindow") Long recvWindow,
-        @FormParam("timestamp") SynchronizedValueFactory<Long> timestamp,
-        @HeaderParam(X_MBX_APIKEY) String apiKey,
-        @QueryParam(SIGNATURE) ParamsDigest signature)
-        throws IOException, BinanceException;
+  BinanceChangeStatus setDualSidePosition(
+      @FormParam("dualSidePosition") boolean dualSidePosition,
+      @FormParam("recvWindow") Long recvWindow,
+      @FormParam("timestamp") SynchronizedValueFactory<Long> timestamp,
+      @HeaderParam(X_MBX_APIKEY) String apiKey,
+      @QueryParam(SIGNATURE) ParamsDigest signature)
+      throws IOException, BinanceException;
 
   /**
-   *
    * @param symbol
    * @param leverage
    * @param recvWindow optional
@@ -737,6 +728,7 @@ public interface BinanceFuturesAuthenticated extends BinanceFutures {
 
   /**
    * Position Information V2 (USER_DATA)
+   *
    * @param symbol
    * @param recvWindow
    * @param timestamp
@@ -758,6 +750,7 @@ public interface BinanceFuturesAuthenticated extends BinanceFutures {
 
   /**
    * Position Information V3 (USER_DATA)
+   *
    * @param symbol
    * @param recvWindow
    * @param timestamp
@@ -770,11 +763,10 @@ public interface BinanceFuturesAuthenticated extends BinanceFutures {
   @GET
   @Path("/fapi/v3/positionRisk")
   List<BinancePosition> getFuturesV3PositionRisk(
-          @QueryParam("symbol") String symbol,
-          @QueryParam("recvWindow") Long recvWindow,
-          @QueryParam("timestamp") SynchronizedValueFactory<Long> timestamp,
-          @HeaderParam(X_MBX_APIKEY) String apiKey,
-          @QueryParam(SIGNATURE) ParamsDigest signature)
-          throws IOException, BinanceException;
-
+      @QueryParam("symbol") String symbol,
+      @QueryParam("recvWindow") Long recvWindow,
+      @QueryParam("timestamp") SynchronizedValueFactory<Long> timestamp,
+      @HeaderParam(X_MBX_APIKEY) String apiKey,
+      @QueryParam(SIGNATURE) ParamsDigest signature)
+      throws IOException, BinanceException;
 }

@@ -12,10 +12,10 @@ import org.junit.jupiter.api.Test;
 import org.knowm.xchange.dto.trade.UserTrade;
 
 @Slf4j
-public class KrakenStreamingTradeServiceIntegration extends KrakenStreamingExchangeIT {
+class KrakenStreamingTradeServiceIntegration extends KrakenStreamingExchangeIT {
 
   @BeforeAll
-  public static void credentialsPresent() {
+  static void credentialsPresent() {
     // skip if there are no credentials
     assumeThat(exchange.getExchangeSpecification().getApiKey()).isNotEmpty();
     assumeThat(exchange.getExchangeSpecification().getSecretKey()).isNotEmpty();
@@ -27,9 +27,7 @@ public class KrakenStreamingTradeServiceIntegration extends KrakenStreamingExcha
 
     TestObserver<UserTrade> testObserver = observable.test();
 
-    List<UserTrade> userTrades = testObserver
-        .awaitCount(1)
-        .values();
+    List<UserTrade> userTrades = testObserver.awaitCount(1).values();
 
     testObserver.dispose();
 
@@ -41,6 +39,4 @@ public class KrakenStreamingTradeServiceIntegration extends KrakenStreamingExcha
     assertThat(userTrades.get(0).getId()).isNotNull();
     assertThat(userTrades.get(0).getOrderId()).isNotNull();
   }
-
-
 }

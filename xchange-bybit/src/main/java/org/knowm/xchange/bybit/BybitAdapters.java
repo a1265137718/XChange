@@ -1,27 +1,26 @@
 package org.knowm.xchange.bybit;
 
-import static org.knowm.xchange.bybit.dto.BybitCategory.INVERSE;
-import static org.knowm.xchange.bybit.dto.BybitCategory.OPTION;
+import static org.knowm.xchange.bybit.dto.BybitCategory.*;
 import static org.knowm.xchange.bybit.dto.marketdata.instruments.option.BybitOptionInstrumentInfo.OptionType.CALL;
-import static org.knowm.xchange.bybit.dto.trade.details.BybitHedgeMode.TWOWAY;
+import static org.knowm.xchange.dto.trade.OrderHedgeMode.TWOWAY;
 
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Date;
-import java.util.List;
-import java.util.Locale;
-import java.util.Optional;
+import java.util.*;
 import org.knowm.xchange.bybit.dto.BybitCategory;
 import org.knowm.xchange.bybit.dto.BybitResult;
 import org.knowm.xchange.bybit.dto.account.allcoins.BybitAllCoinBalance;
 import org.knowm.xchange.bybit.dto.account.allcoins.BybitAllCoinsBalance;
 import org.knowm.xchange.bybit.dto.account.walletbalance.BybitCoinWalletBalance;
+import org.knowm.xchange.bybit.dto.marketdata.BybitKline;
+import org.knowm.xchange.bybit.dto.marketdata.BybitKlines;
+import org.knowm.xchange.bybit.dto.marketdata.candles.BybitCandleStickInterval;
 import org.knowm.xchange.bybit.dto.marketdata.instruments.BybitInstrumentInfo;
 import org.knowm.xchange.bybit.dto.marketdata.instruments.linear.BybitLinearInverseInstrumentInfo;
 import org.knowm.xchange.bybit.dto.marketdata.instruments.option.BybitOptionInstrumentInfo;
@@ -30,12 +29,7 @@ import org.knowm.xchange.bybit.dto.marketdata.tickers.BybitTicker;
 import org.knowm.xchange.bybit.dto.marketdata.tickers.linear.BybitLinearInverseTicker;
 import org.knowm.xchange.bybit.dto.marketdata.tickers.option.BybitOptionTicker;
 import org.knowm.xchange.bybit.dto.marketdata.tickers.spot.BybitSpotTicker;
-import org.knowm.xchange.bybit.dto.trade.BybitAmendOrderPayload;
-import org.knowm.xchange.bybit.dto.trade.BybitOrderStatus;
-import org.knowm.xchange.bybit.dto.trade.BybitOrderType;
-import org.knowm.xchange.bybit.dto.trade.BybitPlaceOrderPayload;
-import org.knowm.xchange.bybit.dto.trade.BybitSide;
-import org.knowm.xchange.bybit.dto.trade.details.BybitHedgeMode;
+import org.knowm.xchange.bybit.dto.trade.*;
 import org.knowm.xchange.bybit.dto.trade.details.BybitOrderDetail;
 import org.knowm.xchange.bybit.dto.trade.details.BybitTimeInForce;
 import org.knowm.xchange.bybit.service.BybitException;
@@ -49,11 +43,15 @@ import org.knowm.xchange.dto.Order.OrderStatus;
 import org.knowm.xchange.dto.Order.OrderType;
 import org.knowm.xchange.dto.account.Balance;
 import org.knowm.xchange.dto.account.Wallet;
+import org.knowm.xchange.dto.marketdata.CandleStick;
+import org.knowm.xchange.dto.marketdata.CandleStickData;
+import org.knowm.xchange.dto.marketdata.CandleStickInterval;
 import org.knowm.xchange.dto.marketdata.Ticker;
 import org.knowm.xchange.dto.marketdata.Ticker.Builder;
 import org.knowm.xchange.dto.meta.InstrumentMetaData;
 import org.knowm.xchange.dto.trade.LimitOrder;
 import org.knowm.xchange.dto.trade.MarketOrder;
+import org.knowm.xchange.dto.trade.OrderHedgeMode;
 import org.knowm.xchange.exceptions.ExchangeException;
 import org.knowm.xchange.instrument.Instrument;
 
@@ -64,6 +62,37 @@ public class BybitAdapters {
   public static final List<String> QUOTE_CURRENCIES =
       Arrays.asList(
           "USDT", "USDC", "USDE", "EUR", "BRL", "PLN", "TRY", "SOL", "BTC", "ETH", "DAI", "BRZ");
+
+  public static BybitCandleStickInterval toBybitCandleStickInterval(CandleStickInterval interval) {
+    switch (interval) {
+      case m1:
+        return BybitCandleStickInterval.m1;
+      case m3:
+        return BybitCandleStickInterval.m3;
+      case m5:
+        return BybitCandleStickInterval.m5;
+      case m15:
+        return BybitCandleStickInterval.m15;
+      case m30:
+        return BybitCandleStickInterval.m30;
+      case h1:
+        return BybitCandleStickInterval.m60;
+      case h2:
+        return BybitCandleStickInterval.m120;
+      case h6:
+        return BybitCandleStickInterval.m360;
+      case h12:
+        return BybitCandleStickInterval.m720;
+      case d1:
+        return BybitCandleStickInterval.d1;
+      case w1:
+        return BybitCandleStickInterval.w1;
+      case M1:
+        return BybitCandleStickInterval.M1;
+      default:
+        throw new IllegalArgumentException("Unsupported interval: " + interval);
+    }
+  }
 
   public static Wallet adaptBybitBalances(List<BybitCoinWalletBalance> coinWalletBalances) {
     List<Balance> balances = new ArrayList<>(coinWalletBalances.size());
@@ -166,7 +195,6 @@ public class BybitAdapters {
   }
 
   public static CurrencyPair guessSymbol(String symbol) {
-    // SPOT Only
     for (String quoteCurrency : QUOTE_CURRENCIES) {
       if (symbol.endsWith(quoteCurrency)) {
         int splitIndex = symbol.lastIndexOf(quoteCurrency);
@@ -239,6 +267,7 @@ public class BybitAdapters {
         .tradingFee(instrumentInfo.getDeliveryFeeRate())
         .volumeScale(instrumentInfo.getLotSizeFilter().getQtyStep().scale())
         .amountStepSize(instrumentInfo.getLotSizeFilter().getQtyStep())
+        .counterMinimumAmount(instrumentInfo.getLotSizeFilter().getMinNotionalValue())
         .build();
   }
 
@@ -256,35 +285,139 @@ public class BybitAdapters {
 
   public static Order adaptBybitOrderDetails(
       BybitOrderDetail bybitOrderResult, BybitCategory category) {
+    Instrument instrument = convertBybitSymbolToInstrument(bybitOrderResult.getSymbol(), category);
     Order.Builder builder;
 
     switch (bybitOrderResult.getOrderType()) {
       case MARKET:
-        builder =
-            new MarketOrder.Builder(
-                adaptOrderType(bybitOrderResult),
-                convertBybitSymbolToInstrument(bybitOrderResult.getSymbol(), category));
+        builder = new MarketOrder.Builder(adaptOrderType(bybitOrderResult), instrument);
         break;
       case LIMIT:
         builder =
-            new LimitOrder.Builder(
-                    adaptOrderType(bybitOrderResult),
-                    convertBybitSymbolToInstrument(bybitOrderResult.getSymbol(), category))
+            new LimitOrder.Builder(adaptOrderType(bybitOrderResult), instrument)
                 .limitPrice(bybitOrderResult.getPrice());
         break;
       default:
         throw new IllegalStateException("Unexpected value: " + bybitOrderResult.getOrderType());
     }
 
+    String feeCurrency = bybitOrderResult.getFeeCurrency();
+    // cumFeeDetail is the authoritative fee source for linear/spot; Order supports only a single
+    // fee amount, so the first map entry is used for fee/feeCurrency
+    Map.Entry<String, String> feeDetail = firstFeeDetail(bybitOrderResult.getCumFeeDetail());
+    BigDecimal fee =
+        feeDetail != null
+            ? parseBigDecimalOrNull(feeDetail.getValue())
+            : bybitOrderResult.getCumExecFee();
+    String effectiveFeeCurrency = feeDetail != null ? feeDetail.getKey() : feeCurrency;
+
     return builder
         .orderType(getOrderType(bybitOrderResult.getSide()))
-        .originalAmount(bybitOrderResult.getQty())
-        .cumulativeAmount(bybitOrderResult.getCumExecQty())
+        .originalAmount(
+            adaptOriginalAmount(
+                category,
+                bybitOrderResult.getOrderType(),
+                bybitOrderResult.getSide(),
+                bybitOrderResult.getMarketUnit(),
+                bybitOrderResult.getQty(),
+                bybitOrderResult.getAvgPrice()))
+        .cumulativeAmount(
+            adaptCumulativeAmount(
+                category,
+                bybitOrderResult.getSide(),
+                instrument,
+                bybitOrderResult.getCumExecQty(),
+                bybitOrderResult.getCumExecFee(),
+                bybitOrderResult.getCumFeeDetail(),
+                feeCurrency))
+        .fee(fee)
         .id(bybitOrderResult.getOrderId())
         .timestamp(bybitOrderResult.getCreatedTime())
         .averagePrice(bybitOrderResult.getAvgPrice())
         .orderStatus(adaptBybitOrderStatus(bybitOrderResult.getOrderStatus()))
+        .feeCurrency(
+            effectiveFeeCurrency == null || effectiveFeeCurrency.isEmpty()
+                ? null
+                : new Currency(effectiveFeeCurrency))
         .build();
+  }
+
+  /**
+   * For spot buy orders Bybit charges the trading fee in the received (base) currency, so the
+   * amount actually credited is the filled quantity reduced by the fee. {@code cumExecQty} is the
+   * gross filled quantity, therefore the fee is subtracted from it only when it is charged in the
+   * base currency of the instrument.
+   *
+   * <p>{@code cumFeeDetail} (a "currency -> fee" map) is the authoritative fee source for
+   * linear/spot: when it is present, only its base-currency entry is deducted. {@code cumExecFee}
+   * and {@code feeCurrency} are deprecated for linear/spot and are used as a fallback only when
+   * {@code cumFeeDetail} is absent (older responses).
+   */
+  public static BigDecimal adaptCumulativeAmount(
+      BybitCategory category,
+      BybitSide side,
+      Instrument instrument,
+      BigDecimal cumExecQty,
+      BigDecimal cumExecFee,
+      Map<String, String> cumFeeDetail,
+      String feeCurrency) {
+    if (cumExecQty == null) {
+      return null;
+    }
+    if (category == SPOT && side == BybitSide.BUY && instrument instanceof CurrencyPair) {
+      String baseCurrency = ((CurrencyPair) instrument).getBase().getCurrencyCode();
+      if (cumFeeDetail != null && !cumFeeDetail.isEmpty()) {
+        BigDecimal feeInBaseCurrency = parseBigDecimalOrNull(cumFeeDetail.get(baseCurrency));
+        // no entry for the base currency means the fee was charged in other coins
+        return feeInBaseCurrency == null ? cumExecQty : cumExecQty.subtract(feeInBaseCurrency);
+      }
+      if (cumExecFee != null
+          && feeCurrency != null
+          && !feeCurrency.isEmpty()
+          && feeCurrency.equals(baseCurrency)) {
+        return cumExecQty.subtract(cumExecFee);
+      }
+    }
+    return cumExecQty;
+  }
+
+  /** Returns the first entry of Bybit's {@code cumFeeDetail} map, or null when it is empty. */
+  public static Map.Entry<String, String> firstFeeDetail(Map<String, String> cumFeeDetail) {
+    if (cumFeeDetail == null || cumFeeDetail.isEmpty()) {
+      return null;
+    }
+    return cumFeeDetail.entrySet().iterator().next();
+  }
+
+  public static BigDecimal parseBigDecimalOrNull(String value) {
+    return value == null || value.isEmpty() ? null : new BigDecimal(value);
+  }
+
+  /**
+   * Bybit spot market buy orders are created "by value" by default: their {@code qty} is
+   * denominated in the quote currency (see the {@code marketUnit} field, {@code quoteCoin} is the
+   * default for market buys, {@code baseCoin} for market sells). XChange expects order amounts in
+   * the base currency, so the quote amount is converted using the average fill price, but only once
+   * the order has fills (fully or partially filled). An unexecuted market buy keeps its raw {@code
+   * qty}, because there is no fill price to convert it by.
+   */
+  public static BigDecimal adaptOriginalAmount(
+      BybitCategory category,
+      BybitOrderType orderType,
+      BybitSide side,
+      String marketUnit,
+      BigDecimal qty,
+      BigDecimal avgPrice) {
+    if (category == SPOT
+        && orderType == BybitOrderType.MARKET
+        && qty != null
+        && avgPrice != null
+        && avgPrice.compareTo(BigDecimal.ZERO) > 0
+        && ("quoteCoin".equals(marketUnit)
+            || (marketUnit == null || marketUnit.isEmpty()) && side == BybitSide.BUY)) {
+      return qty.divide(avgPrice, MathContext.DECIMAL128);
+    }
+    return qty;
   }
 
   private static OrderType adaptOrderType(BybitOrderDetail bybitOrderResult) {
@@ -456,45 +589,62 @@ public class BybitAdapters {
     return null;
   }
 
-  public static BybitPlaceOrderPayload adaptMarketOrder(MarketOrder marketOrder,  BybitCategory category) {
+  public static BybitPlaceOrderPayload adaptMarketOrder(
+      MarketOrder marketOrder, BybitCategory category) {
     int positionIdx = getPositionIdx(marketOrder);
     boolean reduceOnly =
         marketOrder.getType().equals(OrderType.EXIT_ASK)
             || marketOrder.getType().equals(OrderType.EXIT_BID);
     BybitPlaceOrderPayload payload =
         new BybitPlaceOrderPayload(
-            category,  convertToBybitSymbol(marketOrder.getInstrument()),BybitAdapters.getSideString(marketOrder.getType()), BybitOrderType.MARKET, marketOrder.getOriginalAmount(),
-            marketOrder.getUserReference(), positionIdx, null);
+            category,
+            convertToBybitSymbol(marketOrder.getInstrument()),
+            BybitAdapters.getSideString(marketOrder.getType()),
+            BybitOrderType.MARKET,
+            marketOrder.getOriginalAmount(),
+            marketOrder.getUserReference(),
+            positionIdx,
+            null);
 
     if (reduceOnly) {
       payload.setReduceOnly("true");
     }
-      payload.setTimeInForce(BybitTimeInForce.IOC.getValue());
+    if (category.equals(SPOT)) payload.setMarketUnit("baseCoin");
+    payload.setTimeInForce(BybitTimeInForce.IOC.getValue());
     return payload;
   }
 
-  public static BybitPlaceOrderPayload adaptLimitOrder(LimitOrder limitOrder,  BybitCategory category) {
+  public static BybitPlaceOrderPayload adaptLimitOrder(
+      LimitOrder limitOrder, BybitCategory category) {
     BybitTimeInForce timeInForce =
         getOrderFlag(limitOrder, BybitTimeInForce.class).orElse(BybitTimeInForce.GTC);
     int positionIdx = BybitAdapters.getPositionIdx(limitOrder);
     boolean reduceOnly =
         limitOrder.getType().equals(OrderType.EXIT_ASK)
             || limitOrder.getType().equals(OrderType.EXIT_BID);
-    BybitPlaceOrderPayload payload = new BybitPlaceOrderPayload(
-        category,  convertToBybitSymbol(limitOrder.getInstrument()),BybitAdapters.getSideString(limitOrder.getType()), BybitOrderType.LIMIT, limitOrder.getOriginalAmount(),
-        limitOrder.getUserReference(), positionIdx, limitOrder.getLimitPrice());
+    BybitPlaceOrderPayload payload =
+        new BybitPlaceOrderPayload(
+            category,
+            convertToBybitSymbol(limitOrder.getInstrument()),
+            BybitAdapters.getSideString(limitOrder.getType()),
+            BybitOrderType.LIMIT,
+            limitOrder.getOriginalAmount(),
+            limitOrder.getUserReference(),
+            positionIdx,
+            limitOrder.getLimitPrice());
     // stopLoss, slTriggerBy, slLimitPrice and slOrderType - not realized yet
-//    if (stopLoss != null && slTriggerBy != null && slLimitPrice != null && slOrderType != null) {
-//      payload.setStopLoss(stopLoss.toString());
-//      payload.setSlTriggerBy(slTriggerBy.getValue());
-//      payload.setSlLimitPrice(slLimitPrice.toString());
-//      payload.setSlOrderType(slOrderType.getValue());
-//      if (slOrderType.equals(MARKET)) {
-//        payload.setTpslMode(FULL.getValue());
-//      } else {
-//        payload.setTpslMode(PARTIAL.getValue());
-//      }
-//    }
+    //    if (stopLoss != null && slTriggerBy != null && slLimitPrice != null && slOrderType !=
+    // null) {
+    //      payload.setStopLoss(stopLoss.toString());
+    //      payload.setSlTriggerBy(slTriggerBy.getValue());
+    //      payload.setSlLimitPrice(slLimitPrice.toString());
+    //      payload.setSlOrderType(slOrderType.getValue());
+    //      if (slOrderType.equals(MARKET)) {
+    //        payload.setTpslMode(FULL.getValue());
+    //      } else {
+    //        payload.setTpslMode(PARTIAL.getValue());
+    //      }
+    //    }
     if (reduceOnly) {
       payload.setReduceOnly("true");
     }
@@ -503,23 +653,23 @@ public class BybitAdapters {
   }
 
   public static int getPositionIdx(Order order) {
-    BybitHedgeMode hedgeMode =
-        getOrderFlag(order, BybitHedgeMode.class).orElse(BybitHedgeMode.ONEWAY);
+    OrderHedgeMode hedgeMode =
+        getOrderFlag(order, OrderHedgeMode.class).orElse(OrderHedgeMode.ONEWAY);
     int positionIdx = 0;
     if (hedgeMode.equals(TWOWAY)) {
       positionIdx = 1;
       switch (order.getType()) {
         case ASK:
         case EXIT_ASK:
-        {
-          positionIdx = 2;
-          break;
-        }
+          {
+            positionIdx = 2;
+            break;
+          }
         case BID:
         case EXIT_BID:
-        {
-          break;
-        }
+          {
+            break;
+          }
       }
     }
     return positionIdx;
@@ -532,23 +682,46 @@ public class BybitAdapters {
             .findFirst();
   }
 
-  public static BybitAmendOrderPayload adaptChangeOrder(LimitOrder order,  BybitCategory category) {
+  public static BybitAmendOrderPayload adaptChangeOrder(LimitOrder order, BybitCategory category) {
     return new BybitAmendOrderPayload(
-            category,
-            convertToBybitSymbol(order.getInstrument()),
-            order.getId(),
-            order.getUserReference(),
-            null,
-            order.getOriginalAmount().toPlainString(),
-            order.getLimitPrice().toPlainString(),
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null);
+        category,
+        convertToBybitSymbol(order.getInstrument()),
+        order.getId(),
+        order.getUserReference(),
+        null,
+        // conditional
+        order.getOriginalAmount() == null ? null : order.getOriginalAmount().toPlainString(),
+        // conditional
+        order.getLimitPrice() == null ? null : order.getLimitPrice().toPlainString(),
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null);
   }
 
+  public static CandleStickData adaptCandleStickData(
+      BybitKlines bybitKlines, BybitCategory category) {
+    Instrument instrument = convertBybitSymbolToInstrument(bybitKlines.getSymbol(), category);
+    List<CandleStick> candleSticks = new ArrayList<>();
+    for (BybitKline bybitKline : bybitKlines.getList()) {
+      candleSticks.add(adaptBybitKline(bybitKline));
+    }
+    return new CandleStickData(instrument, candleSticks);
+  }
+
+  private static CandleStick adaptBybitKline(BybitKline bybitKline) {
+    return new CandleStick.Builder()
+        .timestamp(Instant.ofEpochMilli(Long.parseLong(bybitKline.getStartTime())))
+        .open(new BigDecimal(bybitKline.getOpenPrice()))
+        .high(new BigDecimal(bybitKline.getHighPrice()))
+        .low(new BigDecimal(bybitKline.getLowPrice()))
+        .close(new BigDecimal(bybitKline.getClosePrice()))
+        .volume(new BigDecimal(bybitKline.getVolume()))
+        .quotaVolume(new BigDecimal(bybitKline.getTurnover()))
+        .build();
+  }
 }

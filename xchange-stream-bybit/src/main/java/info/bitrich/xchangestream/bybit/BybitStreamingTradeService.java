@@ -1,17 +1,10 @@
 package info.bitrich.xchangestream.bybit;
 
-import static info.bitrich.xchangestream.bybit.BybitUserTradeStreamingService.BATCH_ORDER_CHANGE;
-import static info.bitrich.xchangestream.bybit.BybitUserTradeStreamingService.ORDER_CANCEL;
-import static info.bitrich.xchangestream.bybit.BybitUserTradeStreamingService.ORDER_CHANGE;
-import static info.bitrich.xchangestream.bybit.BybitUserTradeStreamingService.ORDER_CREATE;
+import static info.bitrich.xchangestream.bybit.BybitUserTradeStreamingService.*;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import dto.trade.BybitComplexOrderChanges;
-import dto.trade.BybitComplexPositionChanges;
-import dto.trade.BybitOrderChangesResponse;
-import dto.trade.BybitPositionChangesResponse;
-import dto.trade.BybitStreamOrderResponse;
+import info.bitrich.xchangestream.bybit.dto.trade.*;
 import info.bitrich.xchangestream.core.StreamingTradeService;
 import info.bitrich.xchangestream.service.netty.StreamingObjectMapperHelper;
 import io.github.resilience4j.rxjava3.ratelimiter.operator.RateLimiterOperator;
@@ -35,7 +28,6 @@ import org.knowm.xchange.service.trade.params.CancelOrderParams;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-
 public class BybitStreamingTradeService extends BybitBaseService implements StreamingTradeService {
 
   private final Logger LOG = LoggerFactory.getLogger(BybitStreamingTradeService.class);
@@ -43,109 +35,188 @@ public class BybitStreamingTradeService extends BybitBaseService implements Stre
   private final BybitUserTradeStreamingService userTradeService;
   private final ObjectMapper mapper = StreamingObjectMapperHelper.getObjectMapper();
 
-  public BybitStreamingTradeService(BybitUserDataStreamingService streamingService, BybitUserTradeStreamingService userTradeService, ResilienceRegistries resilienceRegistries,
+  public BybitStreamingTradeService(
+      BybitUserDataStreamingService streamingService,
+      BybitUserTradeStreamingService userTradeService,
+      ResilienceRegistries resilienceRegistries,
       BybitExchange exchange) {
     super(exchange, resilienceRegistries);
     this.streamingService = streamingService;
     this.userTradeService = userTradeService;
   }
 
-  public Single<Integer> placeMarketOrder(MarketOrder order) {
+  @Override
+  public Single<Integer> placeMarketOrder(MarketOrder order, Object... args) {
     BybitCategory category = BybitAdapters.getCategory(order.getInstrument());
-    Observable<Integer> observable = userTradeService.subscribeChannel(ORDER_CREATE, order, String.valueOf(System.nanoTime()), category)
-        .flatMap(node -> {
-          BybitStreamOrderResponse response = mapper.treeToValue(node, BybitStreamOrderResponse.class);
-          if (response != null && response.getRetCode() == 0) {
-            return Observable.just(0);
-          } else {
-            assert response != null;
-            return Observable.just(response.getRetCode());
-          }
-        });
-    return observable.firstElement()
-        .compose(RateLimiterOperator.of(getCreateOrderRateLimiter(category))).toSingle();
+    Observable<Integer> observable =
+        userTradeService
+            .subscribeChannel(ORDER_CREATE, order, String.valueOf(System.nanoTime()), category)
+            .flatMap(
+                node -> {
+                  BybitStreamOrderResponse response =
+                      mapper.treeToValue(node, BybitStreamOrderResponse.class);
+                  if (response != null && response.getRetCode() == 0) {
+                    return Observable.just(0);
+                  } else {
+                    assert response != null;
+                    return Observable.just(response.getRetCode());
+                  }
+                });
+    return observable
+        .firstElement()
+        .compose(RateLimiterOperator.of(getCreateOrderRateLimiter(category)))
+        .toSingle();
   }
 
-  public Single<Integer> placeLimitOrder(LimitOrder order) {
+  @Override
+  public Single<Integer> placeLimitOrder(LimitOrder order, Object... args) {
     BybitCategory category = BybitAdapters.getCategory(order.getInstrument());
-    Observable<Integer> observable = userTradeService.subscribeChannel(ORDER_CREATE, order, String.valueOf(System.nanoTime()), category)
-        .flatMap(node -> {
-          BybitStreamOrderResponse response = mapper.treeToValue(node, BybitStreamOrderResponse.class);
-          if (response != null && response.getRetCode() == 0) {
-            return Observable.just(0);
-          } else {
-            assert response != null;
-            return Observable.just(response.getRetCode());
-          }
-        });
-    return observable.firstElement()
-        .compose(RateLimiterOperator.of(getCreateOrderRateLimiter(category))).toSingle();
+    Observable<Integer> observable =
+        userTradeService
+            .subscribeChannel(ORDER_CREATE, order, String.valueOf(System.nanoTime()), category)
+            .flatMap(
+                node -> {
+                  BybitStreamOrderResponse response =
+                      mapper.treeToValue(node, BybitStreamOrderResponse.class);
+                  if (response != null && response.getRetCode() == 0) {
+                    return Observable.just(0);
+                  } else {
+                    assert response != null;
+                    return Observable.just(response.getRetCode());
+                  }
+                });
+    return observable
+        .firstElement()
+        .compose(RateLimiterOperator.of(getCreateOrderRateLimiter(category)))
+        .toSingle();
   }
 
-  public Single<Integer> changeOrder(LimitOrder order) {
+  @Override
+  public Single<Integer> changeOrder(LimitOrder order, Object... args) {
     BybitCategory category = BybitAdapters.getCategory(order.getInstrument());
-    Observable<Integer> observable = userTradeService.subscribeChannel(ORDER_CHANGE, order, String.valueOf(System.nanoTime()), category)
-        .flatMap(node -> {
-          BybitStreamOrderResponse response = mapper.treeToValue(node, BybitStreamOrderResponse.class);
-          if (response != null && response.getRetCode() == 0) {
-            return Observable.just(0);
-          } else {
-            assert response != null;
-            return Observable.just(response.getRetCode());
-          }
-        });
-    return observable.firstElement()
-        .compose(RateLimiterOperator.of(getAmendOrderRateLimiter(category))).toSingle();
+    Observable<Integer> observable =
+        userTradeService
+            .subscribeChannel(ORDER_CHANGE, order, String.valueOf(System.nanoTime()), category)
+            .flatMap(
+                node -> {
+                  BybitStreamOrderResponse response =
+                      mapper.treeToValue(node, BybitStreamOrderResponse.class);
+                  if (response != null && response.getRetCode() == 0) {
+                    return Observable.just(0);
+                  } else {
+                    assert response != null;
+                    return Observable.just(response.getRetCode());
+                  }
+                });
+    return observable
+        .firstElement()
+        .compose(RateLimiterOperator.of(getAmendOrderRateLimiter(category)))
+        .toSingle();
   }
 
   public Single<List<Integer>> batchChangeOrder(List<LimitOrder> orders) {
     BybitCategory category = BybitAdapters.getCategory(orders.get(0).getInstrument());
     try {
-      Observable<List<Integer>> observable = userTradeService.subscribeChannel(BATCH_ORDER_CHANGE, mapper.writeValueAsString(orders.toArray(new LimitOrder[0]))
-              , String.valueOf(System.nanoTime()), category)
-          .flatMap(node -> {
-            BybitStreamOrderResponse response = mapper.treeToValue(node, BybitStreamOrderResponse.class);
-            if(response.getRetCode() == 0) {
-              List<Integer> list = new ArrayList<>();
-              response.getRetExtInfo().getList().forEach(retExtInfo -> list.add(Integer.valueOf(retExtInfo.getCode())));
-              return Observable.just(list);
-            } else  {
-              return Observable.just(List.of(response.getRetCode()));
-            }
-          });
-      return observable.firstElement()
-          .compose(RateLimiterOperator.of(getBatchAmendOrderRateLimiter(category))).toSingle();
+      Observable<List<Integer>> observable =
+          userTradeService
+              .subscribeChannel(
+                  BATCH_ORDER_CHANGE,
+                  mapper.writeValueAsString(orders.toArray(new LimitOrder[0])),
+                  String.valueOf(System.nanoTime()),
+                  category)
+              .flatMap(
+                  node -> {
+                    BybitStreamOrderResponse response =
+                        mapper.treeToValue(node, BybitStreamOrderResponse.class);
+                    if (response.getRetCode() == 0) {
+                      List<Integer> list = new ArrayList<>();
+                      response
+                          .getRetExtInfo()
+                          .getList()
+                          .forEach(retExtInfo -> list.add(Integer.valueOf(retExtInfo.getCode())));
+                      return Observable.just(list);
+                    } else {
+                      return Observable.just(List.of(response.getRetCode()));
+                    }
+                  });
+      return observable
+          .firstElement()
+          .compose(RateLimiterOperator.of(getBatchAmendOrderRateLimiter(category)))
+          .toSingle();
     } catch (JsonProcessingException e) {
       throw new RuntimeException(e);
     }
   }
 
-  public Single<Integer> cancelOrder(CancelOrderParams params) {
+  @Override
+  public Single<Integer> cancelOrder(CancelOrderParams params, Object... args) {
     BybitCancelOrderParams bybitParams = (BybitCancelOrderParams) params;
     BybitCategory category = BybitAdapters.getCategory(bybitParams.getInstrument());
-    Observable<Integer> observable = userTradeService.subscribeChannel(ORDER_CANCEL, bybitParams, String.valueOf(System.nanoTime()), category)
-        .flatMap(node -> {
-          BybitStreamOrderResponse response = mapper.treeToValue(node, BybitStreamOrderResponse.class);
-          if (response != null && response.getRetCode() == 0) {
-            return Observable.just(0);
-          } else {
-            assert response != null;
-            return Observable.just(response.getRetCode());
-          }
-        });
-    return observable.firstElement()
-        .compose(RateLimiterOperator.of(getCancelOrderRateLimiter(category))).toSingle();
+    Observable<Integer> observable =
+        userTradeService
+            .subscribeChannel(
+                ORDER_CANCEL, bybitParams, String.valueOf(System.nanoTime()), category)
+            .flatMap(
+                node -> {
+                  BybitStreamOrderResponse response =
+                      mapper.treeToValue(node, BybitStreamOrderResponse.class);
+                  if (response != null && response.getRetCode() == 0) {
+                    return Observable.just(0);
+                  } else {
+                    assert response != null;
+                    return Observable.just(response.getRetCode());
+                  }
+                });
+    return observable
+        .firstElement()
+        .compose(RateLimiterOperator.of(getCancelOrderRateLimiter(category)))
+        .toSingle();
   }
 
+  public Single<List<Integer>> batchCancelOrder(List<CancelOrderParams> params) {
+    List<BybitCancelOrderParams> bybitParams = new ArrayList<>();
+    params.forEach(d -> bybitParams.add((BybitCancelOrderParams) d));
+    BybitCategory category = BybitAdapters.getCategory(bybitParams.get(0).getInstrument());
+    try {
+      Observable<List<Integer>> observable =
+          userTradeService
+              .subscribeChannel(
+                  BybitUserTradeStreamingService.BATCH_ORDER_CANCEL,
+                  mapper.writeValueAsString(bybitParams.toArray(new BybitCancelOrderParams[0])),
+                  String.valueOf(System.nanoTime()),
+                  category)
+              .flatMap(
+                  node -> {
+                    BybitStreamOrderResponse response =
+                        mapper.treeToValue(node, BybitStreamOrderResponse.class);
+                    if (response.getRetCode() == 0) {
+                      List<Integer> list = new ArrayList<>();
+                      response
+                          .getRetExtInfo()
+                          .getList()
+                          .forEach(retExtInfo -> list.add(Integer.valueOf(retExtInfo.getCode())));
+                      return Observable.just(list);
+                    } else {
+                      return Observable.just(List.of(response.getRetCode()));
+                    }
+                  });
+      return observable
+          .firstElement()
+          .compose(RateLimiterOperator.of(getBatchCancelOrderRateLimiter(category)))
+          .toSingle();
+    } catch (JsonProcessingException e) {
+      throw new RuntimeException(e);
+    }
+  }
 
   @Override
   /*
-   * instrument param is not used
-   * arg[0] BybitCategory, if null then subscribe to all category
+   * instrument param is optional, if not null only changes for that instrument are emitted
+   * args[0] BybitCategory (optional), if absent or null then subscribe to all category
    */
   public Observable<Order> getOrderChanges(Instrument instrument, Object... args) {
     String channelUniqueId = "order";
-    if (args[0] != null && args[0] instanceof BybitCategory) {
+    if (args.length > 0 && args[0] instanceof BybitCategory) {
       channelUniqueId += "." + ((BybitCategory) args[0]).getValue();
     }
     return streamingService
@@ -156,29 +227,13 @@ public class BybitStreamingTradeService extends BybitBaseService implements Stre
                   mapper.treeToValue(node, BybitOrderChangesResponse.class);
               return Observable.fromIterable(
                   BybitStreamAdapters.adaptOrdersChanges(bybitOrderChangesResponse.getData()));
-            });
+            })
+        .filter(order -> instrument == null || instrument.equals(order.getInstrument()));
   }
 
   @Override
   public Observable<Order> getOrderChanges(CurrencyPair pair, Object... args) {
     return getOrderChanges((Instrument) pair, args);
-  }
-
-  public Observable<BybitComplexOrderChanges> getComplexOrderChanges(BybitCategory category) {
-    String channelUniqueId = "order";
-    if (category != null) {
-      channelUniqueId += "." + category.getValue();
-    }
-    return streamingService
-        .subscribeChannel(channelUniqueId)
-        .flatMap(
-            node -> {
-              BybitOrderChangesResponse bybitOrderChangesResponse =
-                  mapper.treeToValue(node, BybitOrderChangesResponse.class);
-              return Observable.fromIterable(
-                  BybitStreamAdapters.adaptComplexOrdersChanges(
-                      bybitOrderChangesResponse.getData()));
-            });
   }
 
   public Observable<OpenPosition> getPositionChanges(BybitCategory category) {
@@ -214,5 +269,4 @@ public class BybitStreamingTradeService extends BybitBaseService implements Stre
                       bybitPositionChangesResponse.getData()));
             });
   }
-
 }

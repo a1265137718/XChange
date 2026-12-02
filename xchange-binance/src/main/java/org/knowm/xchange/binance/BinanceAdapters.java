@@ -1,5 +1,15 @@
 package org.knowm.xchange.binance;
 
+import java.math.BigDecimal;
+import java.math.MathContext;
+import java.math.RoundingMode;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 import org.knowm.xchange.binance.dto.account.AssetDetail;
 import org.knowm.xchange.binance.dto.account.BinanceAccountInformation;
 import org.knowm.xchange.binance.dto.account.futures.BinanceFutureAccountInformation;
@@ -33,17 +43,6 @@ import org.knowm.xchange.dto.meta.InstrumentMetaData;
 import org.knowm.xchange.dto.meta.WalletHealth;
 import org.knowm.xchange.dto.trade.*;
 import org.knowm.xchange.instrument.Instrument;
-
-import java.math.BigDecimal;
-import java.math.MathContext;
-import java.math.RoundingMode;
-import java.time.Instant;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
-import java.util.*;
-import java.util.concurrent.TimeUnit;
-import java.util.stream.Collectors;
 
 public class BinanceAdapters {
   private static final DateTimeFormatter DATE_TIME_FMT =
@@ -185,8 +184,12 @@ public class BinanceAdapters {
   }
 
   public static Instrument adaptSymbol(String symbol, boolean isFuture) {
+    if (symbol.endsWith("_PERP")) {
+      // COIN-Margin instrument
+      String pair = symbol.substring(0, symbol.indexOf("_"));
+      return new FuturesContract(pair.substring(0, pair.indexOf("USD")) + "/USD/PERP");
+    }
     CurrencyPair currencyPair = toCurrencyPair(symbol);
-
     return (isFuture) ? new FuturesContract(currencyPair, "PERP") : currencyPair;
   }
 
@@ -224,13 +227,15 @@ public class BinanceAdapters {
         .id(Long.toString(order.orderId))
         .timestamp(order.getTime())
         .cumulativeAmount(order.executedQty);
-    if (order.averagePrice != null && order.averagePrice.compareTo(BigDecimal.ZERO) != 0) {
-      builder.averagePrice(order.averagePrice);
-    }
-    if (order.executedQty != null && order.cumulativeQuoteQty != null &&
-        order.executedQty.signum() != 0 && order.cumulativeQuoteQty.signum() != 0) {
+
+    if (order.executedQty != null
+        && order.cumulativeQuoteQty != null
+        && order.executedQty.signum() != 0
+        && order.cumulativeQuoteQty.signum() != 0) {
       builder.averagePrice(
           order.cumulativeQuoteQty.divide(order.executedQty, MathContext.DECIMAL32));
+    } else if (order.averagePrice != null && order.averagePrice.compareTo(BigDecimal.ZERO) != 0) {
+      builder.averagePrice(order.averagePrice);
     }
     if (order.clientOrderId != null) {
       builder.userReference(order.clientOrderId);
@@ -239,13 +244,25 @@ public class BinanceAdapters {
     return builder.build();
   }
 
+  /**
+   * Resolves the instrument from the ticker symbol through the symbol mapping. If not mapped,
+   * returns null for spot and a ticker with a null currency pair for futures.
+   */
   public static Ticker toTicker(BinanceTicker24h binanceTicker24h, boolean isFuture) {
     Instrument instrument = adaptSymbol(binanceTicker24h.getSymbol(), isFuture);
 
     if (instrument == null) {
-        return null;
+      return null;
     }
 
+    return toTicker(binanceTicker24h, instrument);
+  }
+
+  /**
+   * Uses the given instrument instead of resolving the symbol through the symbol mapping. The
+   * instrument must correspond to the ticker symbol; this is not validated.
+   */
+  public static Ticker toTicker(BinanceTicker24h binanceTicker24h, Instrument instrument) {
     return new Ticker.Builder()
         .instrument(instrument)
         .open(binanceTicker24h.getOpenPrice())
@@ -412,7 +429,10 @@ public class BinanceAdapters {
                         .id(Long.toString(t.id))
                         .orderId(Long.toString(t.orderId))
                         .feeAmount(t.commission)
-                        .feeCurrency(Currency.getInstance(t.commissionAsset))
+                        .feeCurrency(
+                            t.commissionAsset != null && !t.commissionAsset.isEmpty()
+                                ? Currency.getInstance(t.commissionAsset)
+                                : null)
                         .build())
             .collect(Collectors.toList());
     long lastId = binanceTrades.stream().map(t -> t.id).max(Long::compareTo).orElse(0L);
@@ -450,7 +470,7 @@ public class BinanceAdapters {
       for (BinanceKline chartData : klines) {
         candleSticks.add(
             new CandleStick.Builder()
-                .timestamp(new Date(chartData.getCloseTime()))
+                .timestamp(Instant.ofEpochMilli(chartData.getCloseTime()))
                 .open(chartData.getOpen())
                 .high(chartData.getHigh())
                 .low(chartData.getLow())
@@ -471,7 +491,9 @@ public class BinanceAdapters {
 
     for (Symbol futureSymbol : futureSymbols) {
       if (futureSymbol.getStatus().equals("TRADING")) { // Symbols which are trading
-        if (futureSymbol.getContractType().equals("PERPETUAL")) { // leave only perpetual contractType for now
+        if (futureSymbol
+            .getContractType()
+            .equals("PERPETUAL")) { // leave only perpetual contractType for now
           int pairPrecision = 8;
           int amountPrecision = 8;
 
@@ -487,7 +509,8 @@ public class BinanceAdapters {
 
           Instrument currentCurrencyPair =
               new FuturesContract(
-                  new CurrencyPair(futureSymbol.getBaseAsset() + "/" + futureSymbol.getQuoteAsset()),
+                  new CurrencyPair(
+                      futureSymbol.getBaseAsset() + "/" + futureSymbol.getQuoteAsset()),
                   "PERP");
 
           for (Filter filter : futureSymbol.getFilters()) {
@@ -671,7 +694,7 @@ public class BinanceAdapters {
                     BigDecimal.valueOf(8),
                     binanceFundingRate.getLastFundingRate().scale(),
                     RoundingMode.HALF_EVEN))
-        .fundingRate8h(binanceFundingRate.getLastFundingRate())
+        .fundingRate(binanceFundingRate.getLastFundingRate())
         .instrument(binanceFundingRate.getInstrument())
         .fundingRateDate(binanceFundingRate.getNextFundingTime())
         .fundingRateEffectiveInMinutes(
@@ -679,6 +702,29 @@ public class BinanceAdapters {
                 binanceFundingRate.getNextFundingTime().getTime()
                     - binanceFundingRate.getTime().getTime()))
         .build();
+  }
+
+  public static String getPositionSide(Order order) {
+    OrderHedgeMode hedgeMode =
+        getOrderFlag(order, OrderHedgeMode.class).orElse(OrderHedgeMode.ONEWAY);
+    String positionSide = null;
+    if (hedgeMode.equals(OrderHedgeMode.TWOWAY)) {
+      positionSide = "LONG";
+      switch (order.getType()) {
+        case ASK:
+        case EXIT_ASK:
+          {
+            positionSide = "SHORT";
+            break;
+          }
+        case BID:
+        case EXIT_BID:
+          {
+            break;
+          }
+      }
+    }
+    return positionSide;
   }
 
   public static <T extends IOrderFlags> Optional<T> getOrderFlag(Order order, Class<T> clazz) {

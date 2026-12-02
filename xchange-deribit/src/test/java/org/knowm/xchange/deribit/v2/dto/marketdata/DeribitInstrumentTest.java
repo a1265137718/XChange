@@ -5,13 +5,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.InputStream;
 import java.math.BigDecimal;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.knowm.xchange.deribit.v2.dto.Kind;
 
-public class DeribitInstrumentTest {
+class DeribitInstrumentTest {
 
   @Test
-  public void deserializeInstrumentTest() throws Exception {
+  void deserializeInstrumentTest() throws Exception {
 
     // given
     InputStream is =
@@ -29,7 +29,7 @@ public class DeribitInstrumentTest {
     assertThat(instrument.getSettlementPeriod()).isEqualTo("week");
     assertThat(instrument.getQuoteCurrency()).isEqualTo("USD");
     assertThat(instrument.getMinTradeAmount()).isEqualTo(new BigDecimal("1"));
-    assertThat(instrument.getKind()).isEqualTo(Kind.future);
+    assertThat(instrument.getKind()).isEqualTo(Kind.FUTURES);
     assertThat(instrument.isActive()).isTrue();
     assertThat(instrument.getInstrumentName()).isEqualTo("BTC-15FEB19");
     assertThat(instrument.getExpirationTimestamp().getTime()).isEqualTo(1550228400000L);

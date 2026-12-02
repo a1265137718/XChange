@@ -2,7 +2,6 @@ package org.knowm.xchange.kraken.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Date;
@@ -22,35 +21,37 @@ import org.knowm.xchange.kraken.dto.trade.KrakenUserTrade;
 import org.knowm.xchange.service.trade.TradeService;
 import org.knowm.xchange.service.trade.params.orders.DefaultOpenOrdersParamCurrencyPair;
 
-public class KrakenTradeServiceTest extends KrakenExchangeWiremock {
+class KrakenTradeServiceTest extends KrakenExchangeWiremock {
 
   TradeService tradeService = exchange.getTradeService();
 
   @Test
-  void all_open_orders() throws IOException {
-    var expected = new LimitOrder.Builder(OrderType.BID, CurrencyPair.ETH_USDT)
-        .id("OKXYTQ-BJLS2-HYJD7R")
-        .limitPrice(new BigDecimal("4065.54"))
-        .originalAmount(new BigDecimal("0.002"))
-        .cumulativeAmount(BigDecimal.ZERO)
-        .averagePrice(BigDecimal.ZERO)
-        .fee(BigDecimal.ZERO)
-        .timestamp(Date.from(Instant.parse("2025-09-03T21:18:20.624Z")))
-        .orderStatus(OrderStatus.NEW)
-        .userReference("0")
-        .build();
+  void all_open_orders() throws Exception {
+    var expected =
+        new LimitOrder.Builder(OrderType.BID, CurrencyPair.ETH_USDT)
+            .id("OKXYTQ-BJLS2-HYJD7R")
+            .limitPrice(new BigDecimal("4065.54"))
+            .originalAmount(new BigDecimal("0.002"))
+            .cumulativeAmount(BigDecimal.ZERO)
+            .averagePrice(BigDecimal.ZERO)
+            .fee(BigDecimal.ZERO)
+            .timestamp(Date.from(Instant.parse("2025-09-03T21:18:20.624Z")))
+            .orderStatus(OrderStatus.NEW)
+            .userReference("0")
+            .build();
 
     OpenOrders openOrders = tradeService.getOpenOrders();
 
     assertThat(openOrders.getOpenOrders()).hasSize(2);
-    assertThat(openOrders.getOpenOrders()).first()
+    assertThat(openOrders.getOpenOrders())
+        .first()
         .usingComparatorForType(BigDecimal::compareTo, BigDecimal.class)
         .usingRecursiveComparison()
         .isEqualTo(expected);
   }
 
   @Test
-  void filtered_open_orders() throws IOException {
+  void filtered_open_orders() throws Exception {
     OpenOrders actual =
         tradeService.getOpenOrders(new DefaultOpenOrdersParamCurrencyPair(CurrencyPair.BTC_USDT));
 
@@ -61,50 +62,48 @@ public class KrakenTradeServiceTest extends KrakenExchangeWiremock {
   }
 
   @Test
-  void open_positions() throws IOException {
+  void open_positions() throws Exception {
     var actual = tradeService.getOpenPositions();
 
     assertThat(actual.getOpenPositions()).hasSize(2);
 
-    var expected = OpenPosition.builder()
-        .instrument(CurrencyPair.BTC_USDT)
-        .type(Type.LONG)
-        .size(new BigDecimal("5.51"))
-        .price(new BigDecimal("110200"))
-        .build();
+    var expected =
+        OpenPosition.builder()
+            .instrument(CurrencyPair.BTC_USDT)
+            .type(Type.LONG)
+            .size(new BigDecimal("5.51"))
+            .price(new BigDecimal("110200"))
+            .build();
 
     assertThat(actual.getOpenPositions().get(1))
         .usingComparatorForType(BigDecimal::compareTo, BigDecimal.class)
         .usingRecursiveComparison()
         .isEqualTo(expected);
-
   }
 
-
   @Test
-  void trade_history() throws IOException {
+  void trade_history() throws Exception {
     UserTrades userTrades =
         exchange
             .getTradeService()
             .getTradeHistory(
-                KrakenTradeHistoryParams.builder()
-                    .currencyPair(CurrencyPair.BTC_USDT)
-                    .build());
+                KrakenTradeHistoryParams.builder().currencyPair(CurrencyPair.BTC_USDT).build());
 
     assertThat(userTrades.getUserTrades()).hasSize(2);
 
-    KrakenUserTrade expected = KrakenUserTrade.builder()
-        .id("TAGKDK-PVBGJ-RZ4N35")
-        .orderId("O7XYLB-A7U77-GE4DLL")
-        .instrument(CurrencyPair.BTC_USDT)
-        .type(OrderType.BID)
-        .originalAmount(new BigDecimal("0.00013394"))
-        .price(new BigDecimal("111993.3"))
-        .timestamp(Date.from(Instant.parse("2025-09-03T21:33:57.276Z")))
-        .feeAmount(new BigDecimal("0.06"))
-        .feeCurrency(Currency.USDT)
-        .cost(new BigDecimal("15"))
-        .build();
+    KrakenUserTrade expected =
+        KrakenUserTrade.builder()
+            .id("TAGKDK-PVBGJ-RZ4N35")
+            .orderId("O7XYLB-A7U77-GE4DLL")
+            .instrument(CurrencyPair.BTC_USDT)
+            .type(OrderType.BID)
+            .originalAmount(new BigDecimal("0.00013394"))
+            .price(new BigDecimal("111993.3"))
+            .timestamp(Date.from(Instant.parse("2025-09-03T21:33:57.276Z")))
+            .feeAmount(new BigDecimal("0.06"))
+            .feeCurrency(Currency.USDT)
+            .cost(new BigDecimal("15"))
+            .build();
 
     assertThat(userTrades.getUserTrades())
         .first()
@@ -114,7 +113,7 @@ public class KrakenTradeServiceTest extends KrakenExchangeWiremock {
   }
 
   @Test
-  void place_limit_buy_order() throws IOException {
+  void place_limit_buy_order() throws Exception {
     LimitOrder limitOrder =
         new LimitOrder.Builder(OrderType.BID, CurrencyPair.BTC_USDT)
             .originalAmount(new BigDecimal("0.0001"))
@@ -126,7 +125,7 @@ public class KrakenTradeServiceTest extends KrakenExchangeWiremock {
   }
 
   @Test
-  void place_limit_sell_order() throws IOException {
+  void place_limit_sell_order() throws Exception {
     LimitOrder limitOrder =
         new LimitOrder.Builder(OrderType.ASK, CurrencyPair.BTC_USDT)
             .originalAmount(new BigDecimal("0.00005"))
@@ -138,7 +137,7 @@ public class KrakenTradeServiceTest extends KrakenExchangeWiremock {
   }
 
   @Test
-  void place_market_buy_order() throws IOException {
+  void place_market_buy_order() throws Exception {
     MarketOrder marketOrder =
         new MarketOrder.Builder(OrderType.BID, CurrencyPair.BTC_USDT)
             // exchange requires always asset amount for all orders
@@ -150,7 +149,7 @@ public class KrakenTradeServiceTest extends KrakenExchangeWiremock {
   }
 
   @Test
-  void place_market_sell_order() throws IOException {
+  void place_market_sell_order() throws Exception {
     MarketOrder marketOrder =
         new MarketOrder.Builder(OrderType.ASK, CurrencyPair.BTC_USDT)
             // exchange requires always asset amount for all orders
@@ -162,9 +161,8 @@ public class KrakenTradeServiceTest extends KrakenExchangeWiremock {
   }
 
   @Test
-  void valid_cancel_order() throws IOException {
+  void valid_cancel_order() throws Exception {
     boolean actual = tradeService.cancelOrder("OKXYTQ-BJLS2-HYJD7R");
     assertThat(actual).isTrue();
   }
-
 }
